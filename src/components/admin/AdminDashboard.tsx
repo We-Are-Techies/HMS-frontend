@@ -1,9 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   Users, 
   UserCheck, 
-  HeartPulse, 
-  AlertTriangle, 
+  AlertTriangle,
   Search, 
   Calendar, 
   RotateCw, 
@@ -15,25 +14,56 @@ import {
   ShieldCheck, 
   ArrowLeft,
   X,
-  FileSpreadsheet
+  FileSpreadsheet,
+  User
 } from 'lucide-react';
 import { adminService } from '../../api/admin.service';
 import { PatientDetailModal } from './PatientDetailModal';
+import { AdminSettingsModal } from './AdminSettingsModal';
+import type { ToastNotification } from '../ToastContainer';
 import type { AdminUser, DashboardStats } from '../../types/admin';
 import type { BackendPatientRegistrationResponse } from '../../types/registration';
 import { formatPatientName } from '../../types/registration';
 
+interface LiveRegistrationEvent {
+  id: string;
+  patientId: number | string;
+  name: string;
+  title?: string;
+  phone?: string;
+  date: string;
+  time: string;
+  isConsultation?: boolean;
+}
+
+function escapeXml(unsafe: string | number | null | undefined): string {
+  if (unsafe == null) return '';
+  return String(unsafe)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
 interface AdminDashboardProps {
   admin: AdminUser;
+  clinicName: string;
+  onAdminUpdated: (updatedAdmin: AdminUser) => void;
+  onNotify?: (toast: Omit<ToastNotification, 'id'>) => void;
   onLogout: () => void;
   onGoToPublicPortal: () => void;
 }
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   admin,
+  clinicName,
+  onAdminUpdated,
+  onNotify,
   onLogout,
   onGoToPublicPortal,
 }) => {
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   // Stats state
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [statsLoading, setStatsLoading] = useState(true);
@@ -53,6 +83,107 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   // Modal state
   const [selectedPatient, setSelectedPatient] = useState<BackendPatientRegistrationResponse | null>(null);
+
+  const onNotifyRef = useRef(onNotify);
+  useEffect(() => {
+    onNotifyRef.current = onNotify;
+  }, [onNotify]);
+
+  const latestFiltersRef = useRef({
+    page: currentPage,
+    limit: limitPerPage,
+    search: searchQuery,
+    date: dateFilter,
+  });
+  useEffect(() => {
+    latestFiltersRef.current = {
+      page: currentPage,
+      limit: limitPerPage,
+      search: searchQuery,
+      date: dateFilter,
+    };
+  }, [currentPage, limitPerPage, searchQuery, dateFilter]);
+
+  const seenEventIdsRef = useRef<Set<string>>(new Set());
+
+  // Real-time listener (SSE + BroadcastChannel) while admin is on the dashboard
+  useEffect(() => {
+    let isMounted = true;
+
+    const handleLiveRegistration = (payload: LiveRegistrationEvent) => {
+      if (!isMounted || !payload || !payload.id) return;
+      if (seenEventIdsRef.current.has(payload.id)) return;
+      seenEventIdsRef.current.add(payload.id);
+
+      const fullName = [payload.title, payload.name].filter(Boolean).join(' ');
+      onNotifyRef.current?.({
+        title: payload.isConsultation ? 'New Consultation Recorded' : 'New Patient Registered',
+        message: `${fullName} (ID: ${payload.patientId})`,
+        timestamp: `${payload.date} · ${payload.time}`,
+        variant: 'info',
+      });
+
+      // Silently refresh KPIs and table
+      adminService
+        .getDashboardStats()
+        .then((res) => {
+          if (isMounted && res && res.data) setStats(res.data);
+        })
+        .catch(() => {});
+
+      const filters = latestFiltersRef.current;
+      adminService
+        .getPatients({
+          page: filters.page,
+          limit: filters.limit,
+          search: filters.search.trim() || undefined,
+          date: filters.date.trim() || undefined,
+        })
+        .then((res) => {
+          if (isMounted && res && res.data) {
+            setPatients(res.data);
+            if (res.meta) {
+              setTotalPages(res.meta.totalPages);
+              setTotalRecords(res.meta.total);
+            }
+          }
+        })
+        .catch(() => {});
+    };
+
+    const apiBase = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+    const eventSource = new EventSource(`${apiBase}/v1/admin/events`, {
+      withCredentials: true,
+    });
+
+    eventSource.addEventListener('registration', (event: MessageEvent) => {
+      try {
+        const parsed = JSON.parse(event.data) as LiveRegistrationEvent;
+        handleLiveRegistration(parsed);
+      } catch {
+        // Ignore invalid event payload
+      }
+    });
+
+    const channel =
+      typeof BroadcastChannel !== 'undefined'
+        ? new BroadcastChannel('vnh_registration_events')
+        : null;
+
+    if (channel) {
+      channel.onmessage = (event: MessageEvent) => {
+        if (event.data) {
+          handleLiveRegistration(event.data as LiveRegistrationEvent);
+        }
+      };
+    }
+
+    return () => {
+      isMounted = false;
+      eventSource.close();
+      channel?.close();
+    };
+  }, []);
 
   // Initial load & refresh triggers
   useEffect(() => {
@@ -144,6 +275,187 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setCurrentPage(1);
   };
 
+  const [exporting, setExporting] = useState(false);
+
+  const handleExportToExcel = async () => {
+    setExporting(true);
+    try {
+      // 1. Fetch all records matching current filters (search and/or date)
+      let allRecords: BackendPatientRegistrationResponse[] = [];
+      let page = 1;
+      const limit = 100;
+
+      while (true) {
+        const res = await adminService.getPatients({
+          page,
+          limit,
+          search: searchQuery.trim() || undefined,
+          date: dateFilter.trim() || undefined,
+        });
+
+        if (res && res.data && res.data.length > 0) {
+          allRecords = allRecords.concat(res.data);
+          const totalP = res.meta?.totalPages ?? 1;
+          if (page >= totalP) break;
+          page++;
+        } else {
+          break;
+        }
+      }
+
+      if (allRecords.length === 0) {
+        alert(
+          dateFilter
+            ? `No patient records found for date "${dateFilter}" to export.`
+            : 'No patient records found to export.'
+        );
+        return;
+      }
+
+      // 2. Build rows for XML spreadsheet (.xls) which opens natively in Microsoft Excel
+      const xmlRows = allRecords
+        .map((p, index) => {
+          const sys = p.bloodPressureVitals?.systolic;
+          const dia = p.bloodPressureVitals?.diastolic;
+          let bpReading = '—';
+          let bpStatus = 'Not Recorded';
+          if (sys != null && dia != null) {
+            bpReading = `${sys}/${dia} mmHg`;
+            if (sys < 120 && dia < 80) bpStatus = 'Normal';
+            else if (sys >= 130 || dia >= 80) bpStatus = 'High / Elevated';
+            else bpStatus = 'Elevated';
+          }
+
+          const heightCm = p.bodyMeasurements?.height;
+          const weightKg = p.bodyMeasurements?.weight;
+          let bmi = '—';
+          if (heightCm && weightKg) {
+            const hm = heightCm / 100;
+            if (hm > 0) bmi = (weightKg / (hm * hm)).toFixed(1);
+          }
+
+          const patName = [p.patientIdentity?.title, p.patientIdentity?.name].filter(Boolean).join(' ');
+          const phone = p.patientIdentity?.phone ?? '—';
+          const ageYears = p.patientIdentity?.age ?? 0;
+          const ageMonths = p.patientIdentity?.ageMonths != null ? p.patientIdentity.ageMonths : '—';
+          const gender = p.patientIdentity?.gender ?? '—';
+          const regDate = p.registrationTimestamp?.date ?? '—';
+          const regTime = p.registrationTimestamp?.time ?? '—';
+          const clinic = p.clinicName ?? clinicName;
+          const patId = p.patientId ?? p._id;
+
+          return `
+    <Row ss:Height="20">
+      <Cell><Data ss:Type="Number">${index + 1}</Data></Cell>
+      <Cell ss:StyleID="sText"><Data ss:Type="String">${escapeXml(patId)}</Data></Cell>
+      <Cell><Data ss:Type="String">${escapeXml(regDate)}</Data></Cell>
+      <Cell><Data ss:Type="String">${escapeXml(regTime)}</Data></Cell>
+      <Cell><Data ss:Type="String">${escapeXml(clinic)}</Data></Cell>
+      <Cell><Data ss:Type="String">${escapeXml(patName)}</Data></Cell>
+      <Cell><Data ss:Type="String">${escapeXml(gender)}</Data></Cell>
+      <Cell><Data ss:Type="Number">${ageYears}</Data></Cell>
+      <Cell><Data ss:Type="String">${escapeXml(String(ageMonths))}</Data></Cell>
+      <Cell ss:StyleID="sText"><Data ss:Type="String">${escapeXml(phone)}</Data></Cell>
+      <Cell><Data ss:Type="String">${heightCm != null ? heightCm : '—'}</Data></Cell>
+      <Cell><Data ss:Type="String">${weightKg != null ? weightKg : '—'}</Data></Cell>
+      <Cell><Data ss:Type="String">${bmi}</Data></Cell>
+      <Cell><Data ss:Type="String">${sys != null ? sys : '—'}</Data></Cell>
+      <Cell><Data ss:Type="String">${dia != null ? dia : '—'}</Data></Cell>
+      <Cell><Data ss:Type="String">${escapeXml(bpReading)}</Data></Cell>
+      <Cell><Data ss:Type="String">${escapeXml(bpStatus)}</Data></Cell>
+    </Row>`;
+        })
+        .join('');
+
+      const excelXml = `<?xml version="1.0" encoding="UTF-8"?>
+<?mso-application progid="Excel.Sheet"?>
+<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
+ xmlns:o="urn:schemas-microsoft-com:office:office"
+ xmlns:x="urn:schemas-microsoft-com:office:excel"
+ xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"
+ xmlns:html="http://www.w3.org/TR/REC-html40">
+ <Styles>
+  <Style ss:ID="Default" ss:Name="Normal">
+   <Alignment ss:Vertical="Center"/>
+   <Borders/>
+   <Font ss:FontName="Segoe UI" ss:Size="10" ss:Color="#1e293b"/>
+  </Style>
+  <Style ss:ID="sHeader">
+   <Alignment ss:Horizontal="Center" ss:Vertical="Center"/>
+   <Borders>
+    <Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#0369a1"/>
+    <Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#0369a1"/>
+    <Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#0369a1"/>
+    <Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#0369a1"/>
+   </Borders>
+   <Font ss:FontName="Segoe UI" ss:Size="11" ss:Color="#FFFFFF" ss:Bold="1"/>
+   <Interior ss:Color="#0284c7" ss:Pattern="Solid"/>
+  </Style>
+  <Style ss:ID="sText">
+   <NumberFormat ss:Format="@"/>
+  </Style>
+ </Styles>
+ <Worksheet ss:Name="Patient Records">
+  <Table ss:DefaultRowHeight="20">
+   <Column ss:Width="45"/>
+   <Column ss:Width="130"/>
+   <Column ss:Width="95"/>
+   <Column ss:Width="85"/>
+   <Column ss:Width="160"/>
+   <Column ss:Width="160"/>
+   <Column ss:Width="70"/>
+   <Column ss:Width="75"/>
+   <Column ss:Width="80"/>
+   <Column ss:Width="110"/>
+   <Column ss:Width="75"/>
+   <Column ss:Width="75"/>
+   <Column ss:Width="65"/>
+   <Column ss:Width="85"/>
+   <Column ss:Width="85"/>
+   <Column ss:Width="110"/>
+   <Column ss:Width="110"/>
+   <Row ss:Height="26">
+    <Cell ss:StyleID="sHeader"><Data ss:Type="String">S.No</Data></Cell>
+    <Cell ss:StyleID="sHeader"><Data ss:Type="String">Patient ID</Data></Cell>
+    <Cell ss:StyleID="sHeader"><Data ss:Type="String">Reg Date</Data></Cell>
+    <Cell ss:StyleID="sHeader"><Data ss:Type="String">Reg Time</Data></Cell>
+    <Cell ss:StyleID="sHeader"><Data ss:Type="String">Clinic Name</Data></Cell>
+    <Cell ss:StyleID="sHeader"><Data ss:Type="String">Patient Name</Data></Cell>
+    <Cell ss:StyleID="sHeader"><Data ss:Type="String">Gender</Data></Cell>
+    <Cell ss:StyleID="sHeader"><Data ss:Type="String">Age (Years)</Data></Cell>
+    <Cell ss:StyleID="sHeader"><Data ss:Type="String">Age (Months)</Data></Cell>
+    <Cell ss:StyleID="sHeader"><Data ss:Type="String">Phone Number</Data></Cell>
+    <Cell ss:StyleID="sHeader"><Data ss:Type="String">Height (cm)</Data></Cell>
+    <Cell ss:StyleID="sHeader"><Data ss:Type="String">Weight (kg)</Data></Cell>
+    <Cell ss:StyleID="sHeader"><Data ss:Type="String">BMI</Data></Cell>
+    <Cell ss:StyleID="sHeader"><Data ss:Type="String">Systolic (mmHg)</Data></Cell>
+    <Cell ss:StyleID="sHeader"><Data ss:Type="String">Diastolic (mmHg)</Data></Cell>
+    <Cell ss:StyleID="sHeader"><Data ss:Type="String">BP Reading</Data></Cell>
+    <Cell ss:StyleID="sHeader"><Data ss:Type="String">BP Status</Data></Cell>
+   </Row>
+   ${xmlRows}
+  </Table>
+ </Worksheet>
+</Workbook>`;
+
+      const blob = new Blob([excelXml], { type: 'application/vnd.ms-excel;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      const filenameDate = dateFilter || new Date().toISOString().slice(0, 10);
+      link.href = url;
+      link.download = `Patient_Details_${filenameDate}.xls`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    } catch (err: any) {
+      console.error('Export error:', err);
+      alert('Failed to export patient records: ' + (err.message || 'Unknown error'));
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const handleLogoutClick = async () => {
     try {
       await adminService.logout();
@@ -168,7 +480,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <div>
                 <div className="flex items-center gap-2">
                   <h1 className="text-lg font-bold tracking-tight text-slate-900">
-                    VARMA NURSING HOME
+                    {clinicName.toUpperCase()}
                   </h1>
                   <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-blue-100 text-blue-800 border border-blue-200">
                     Admin Portal
@@ -192,17 +504,23 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <span>Patient Registration Form</span>
               </button>
 
-              {/* Admin Profile Pill */}
-              <div className="hidden sm:flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200">
-                <div className="h-7 w-7 rounded-lg bg-blue-700 text-white flex items-center justify-center font-bold text-xs">
-                  {admin.name.charAt(0)}
+              {/* Clickable Admin User Icon & Settings Trigger */}
+              <button
+                type="button"
+                onClick={() => setIsSettingsOpen(true)}
+                title="Admin Account & Clinic Settings"
+                aria-label="Open Admin Account and Clinic Settings"
+                className="flex items-center gap-2.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-sky-50 border border-slate-200 hover:border-blue-300 transition-colors cursor-pointer group"
+              >
+                <div className="h-7 w-7 rounded-lg bg-blue-700 group-hover:bg-blue-800 text-white flex items-center justify-center transition-colors">
+                  <User className="h-4 w-4" />
                 </div>
-                <div className="text-left text-xs">
+                <div className="hidden sm:block text-left text-xs">
                   <p className="font-bold text-slate-900 leading-tight">{admin.name}</p>
                   <p className="text-[10px] text-slate-500 leading-tight">{admin.email}</p>
                 </div>
-                <ShieldCheck className="h-4 w-4 text-emerald-600 ml-1" />
-              </div>
+                <ShieldCheck className="hidden sm:block h-4 w-4 text-emerald-600 ml-1" />
+              </button>
 
               {/* Logout Button */}
               <button
@@ -239,7 +557,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </button>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {/* 1. Total Patients */}
             <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs flex items-center gap-4">
               <div className="h-12 w-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
@@ -267,58 +585,30 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <p className="text-[11px] text-slate-400">Registered today</p>
               </div>
             </div>
-
-            {/* 3. Normal BP */}
-            <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs flex items-center gap-4">
-              <div className="h-12 w-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-                <HeartPulse className="h-6 w-6" />
-              </div>
-              <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-slate-500">Normal BP</p>
-                <div className="text-2xl font-black text-emerald-700 font-mono mt-0.5">
-                  {statsLoading ? '...' : (stats?.normalBPCount ?? 0)}
-                </div>
-                <p className="text-[11px] text-slate-400">&lt;120/&lt;80 mmHg</p>
-              </div>
-            </div>
-
-            {/* 4. Elevated BP / Alert */}
-            <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs flex items-center gap-4">
-              <div className="h-12 w-12 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
-                <AlertTriangle className="h-6 w-6" />
-              </div>
-              <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-slate-500">Elevated / High BP</p>
-                <div className="text-2xl font-black text-rose-700 font-mono mt-0.5">
-                  {statsLoading ? '...' : (stats?.elevatedBPCount ?? 0)}
-                </div>
-                <p className="text-[11px] text-slate-400">Requires clinical attention</p>
-              </div>
-            </div>
           </div>
         </div>
 
         {/* Patient Registrations Management Section */}
         <div className="bg-white rounded-3xl border border-slate-200 shadow-xs overflow-hidden">
           {/* Section Header & Filters */}
-          <div className="p-6 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            <div>
+          <div className="p-6 border-b border-slate-100 flex flex-col gap-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <FileSpreadsheet className="h-5 w-5 text-blue-600" />
                 <h3 className="text-lg font-bold text-slate-900 tracking-tight">
                   Patient Registrations Management
                 </h3>
               </div>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-xs text-slate-500">
                 Displaying all registered patients with clinical vitals from MongoDB
               </p>
             </div>
 
-            {/* Controls: Search, Date Filter, Clear */}
-            <div className="flex flex-wrap items-center gap-3">
-              {/* Search Bar */}
-              <div className="relative min-w-[220px]">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+            {/* Controls Bar: Search (Left), Date Picker (Center), Export & Clear (Right) */}
+            <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 pt-2">
+              {/* Left: Search Bar */}
+              <div className="relative flex-1 max-w-md">
+                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
                   <Search className="h-4 w-4" />
                 </div>
                 <input
@@ -328,38 +618,67 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     setSearchQuery(e.target.value);
                     setCurrentPage(1);
                   }}
-                  placeholder="Search by patient name or ID..."
-                  className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-blue-600 focus:border-blue-600 bg-slate-50/50"
+                  placeholder="Search by patient name, ID, phone..."
+                  className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-blue-600 focus:border-blue-600 bg-slate-50/50"
                 />
               </div>
 
-              {/* Date Filter */}
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
-                  <Calendar className="h-4 w-4" />
+              {/* Center: Date Picker */}
+              <div className="flex items-center justify-center gap-2">
+                <div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                    <Calendar className="h-4 w-4" />
+                  </div>
+                  <input
+                    type="date"
+                    value={dateFilter}
+                    onChange={(e) => {
+                      setDateFilter(e.target.value);
+                      setCurrentPage(1);
+                    }}
+                    className="pl-10 pr-3 py-2.5 rounded-xl border border-slate-200 text-xs font-medium text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-blue-600 focus:border-blue-600 bg-slate-50/50 cursor-pointer"
+                    title="Select date to filter and export"
+                  />
                 </div>
-                <input
-                  type="date"
-                  value={dateFilter}
-                  onChange={(e) => {
-                    setDateFilter(e.target.value);
-                    setCurrentPage(1);
-                  }}
-                  className="pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-blue-600 focus:border-blue-600 bg-slate-50/50"
-                />
+                {dateFilter && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDateFilter('');
+                      setCurrentPage(1);
+                    }}
+                    className="p-2 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
+                    title="Clear date filter"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                )}
               </div>
 
-              {/* Clear Filters Button */}
-              {(searchQuery || dateFilter) && (
+              {/* Right: Export Button & Clear */}
+              <div className="flex items-center justify-end gap-2.5">
+                {(searchQuery || dateFilter) && (
+                  <button
+                    type="button"
+                    onClick={handleClearFilters}
+                    className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                    <span>Clear All</span>
+                  </button>
+                )}
+
                 <button
                   type="button"
-                  onClick={handleClearFilters}
-                  className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer"
+                  onClick={handleExportToExcel}
+                  disabled={exporting}
+                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 shadow-md shadow-emerald-600/20 hover:shadow-lg hover:shadow-emerald-600/30 transition-all cursor-pointer disabled:opacity-50"
+                  title="Export patient details to Excel"
                 >
-                  <X className="h-3.5 w-3.5" />
-                  <span>Clear</span>
+                  <FileSpreadsheet className={`h-4 w-4 ${exporting ? 'animate-spin' : ''}`} />
+                  <span>{exporting ? 'Exporting…' : dateFilter ? `Export Excel (${dateFilter})` : 'Export to Excel'}</span>
                 </button>
-              )}
+              </div>
             </div>
           </div>
 
@@ -573,8 +892,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       {/* Patient Detail Modal */}
       <PatientDetailModal
         patient={selectedPatient}
+        clinicName={clinicName}
         onClose={() => setSelectedPatient(null)}
       />
+
+      {/* Admin Profile & Clinic Settings Modal */}
+      {isSettingsOpen && (
+        <AdminSettingsModal
+          admin={admin}
+          clinicName={clinicName}
+          onClose={() => setIsSettingsOpen(false)}
+          onSaved={onAdminUpdated}
+        />
+      )}
     </div>
   );
 };

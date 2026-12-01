@@ -1,10 +1,105 @@
-import { ArrowRight, UserPlus, HeartPulse, ShieldCheck, Stethoscope, FileText, CheckCircle2 } from 'lucide-react';
+import { memo, useEffect, useMemo, useState } from 'react';
+import { ArrowRight, UserPlus, UserSearch, Stethoscope } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
 
 interface WelcomeScreenProps {
-  onStartRegistration: () => void;
+  clinicName?: string;
+  onNewPatient: () => void;
+  onExistingPatient: () => void;
 }
 
-export const WelcomeScreen = ({ onStartRegistration }: WelcomeScreenProps) => {
+const ROTATION_INTERVAL_MS = 60_000; // 1 minute per side
+const FADE_TRANSITION_MS = 500;
+
+interface QrCodeCardProps {
+  url: string;
+  clinicName: string;
+  direction?: 'left' | 'right';
+  visible?: boolean;
+}
+
+const QrCodeGraphic = memo(({ url, clinicName }: { url: string; clinicName: string }) => (
+  <div className="inline-flex items-center justify-center p-2.5 rounded-xl bg-white border border-slate-100 shadow-2xs">
+    <QRCodeSVG
+      value={url}
+      size={132}
+      level="M"
+      bgColor="#ffffff"
+      fgColor="#0f172a"
+      marginSize={1}
+      title={`Scan to access ${clinicName} Patient Registration`}
+    />
+  </div>
+));
+
+QrCodeGraphic.displayName = 'QrCodeGraphic';
+
+const QrCodeCard = memo(({ url, clinicName, direction, visible = true }: QrCodeCardProps) => {
+  const entranceClass =
+    direction === 'right'
+      ? 'animate-qr-slide-right'
+      : direction === 'left'
+        ? 'animate-qr-slide-left'
+        : '';
+
+  const exitClass = !visible
+    ? direction === 'right'
+      ? 'opacity-0 translate-x-4 pointer-events-none'
+      : direction === 'left'
+        ? 'opacity-0 -translate-x-4 pointer-events-none'
+        : 'opacity-0 pointer-events-none'
+    : 'opacity-100 translate-x-0';
+
+  return (
+    <aside
+      aria-label="Patient registration QR code"
+      className={`w-full max-w-[216px] bg-white/90 backdrop-blur-md rounded-2xl border border-sky-100 shadow-lg shadow-slate-200/70 p-4 text-center transition-all duration-500 ease-in-out ${entranceClass} ${exitClass}`}
+    >
+      <QrCodeGraphic url={url} clinicName={clinicName} />
+      <h2 className="mt-3 text-sm font-bold text-slate-900 tracking-tight">
+        Scan to Register
+      </h2>
+      <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
+        Scan this QR code to access patient registration.
+      </p>
+    </aside>
+  );
+});
+
+QrCodeCard.displayName = 'QrCodeCard';
+
+export const WelcomeScreen = ({
+  clinicName = 'Varma Nursing Home',
+  onNewPatient,
+  onExistingPatient,
+}: WelcomeScreenProps) => {
+  const [qrSide, setQrSide] = useState<'right' | 'left'>('right');
+  const [qrVisible, setQrVisible] = useState(true);
+
+  const registrationUrl = useMemo(() => {
+    if (typeof window === 'undefined') return '/';
+    return new URL(import.meta.env.BASE_URL || '/', window.location.origin).toString();
+  }, []);
+
+  useEffect(() => {
+    let fadeTimeout: ReturnType<typeof setTimeout> | undefined;
+
+    const rotationInterval = setInterval(() => {
+      setQrVisible(false);
+      fadeTimeout = setTimeout(() => {
+        setQrSide((prev) => (prev === 'right' ? 'left' : 'right'));
+        setQrVisible(true);
+      }, FADE_TRANSITION_MS);
+    }, ROTATION_INTERVAL_MS);
+
+    return () => {
+      clearInterval(rotationInterval);
+      if (fadeTimeout !== undefined) {
+        clearTimeout(fadeTimeout);
+      }
+    };
+  }, []);
+
   return (
     <div className="relative overflow-hidden py-10 sm:py-16 lg:py-20">
       {/* Background Subtle Gradient & Accents */}
@@ -14,103 +109,81 @@ export const WelcomeScreen = ({ onStartRegistration }: WelcomeScreenProps) => {
         <div className="absolute bottom-0 left-1/3 w-80 h-80 bg-teal-50/50 rounded-full blur-2xl" />
       </div>
 
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Main Welcome Card */}
-        <div className="bg-white/90 backdrop-blur-md rounded-3xl border border-sky-100 shadow-xl shadow-slate-200/60 overflow-hidden">
-          {/* Top Decorative Hospital Ribbon */}
-          <div className="h-2.5 bg-gradient-to-r from-blue-700 via-sky-500 to-teal-400" />
+      <div className="max-w-[90rem] mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="grid grid-cols-1 lg:grid-cols-[13.5rem_minmax(0,1fr)_13.5rem] xl:grid-cols-[15rem_minmax(0,52rem)_15rem] items-center justify-center gap-8 xl:gap-12">
+          {/* Desktop Left QR Slot */}
+          <div className="hidden lg:flex items-center justify-end min-h-[240px]">
+            {qrSide === 'left' && (
+              <QrCodeCard url={registrationUrl} clinicName={clinicName} direction="left" visible={qrVisible} />
+            )}
+          </div>
 
-          <div className="p-8 sm:p-12 lg:p-16 text-center max-w-3xl mx-auto">
-            {/* Hospital Emblem & Badge */}
-            <div className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-sky-50 border border-sky-200 text-sky-800 text-xs font-semibold mb-6 shadow-xs">
-              <Stethoscope className="h-4 w-4 text-blue-600" />
-              <span>Varma Nursing Home • Digital Clinic Portal</span>
-            </div>
+          {/* Center Main Welcome Card */}
+          <div className="w-full max-w-4xl mx-auto">
+            <div className="bg-white/90 backdrop-blur-md rounded-3xl border border-sky-100 shadow-xl shadow-slate-200/60 overflow-hidden">
+              {/* Top Decorative Hospital Ribbon */}
+              <div className="h-2.5 bg-gradient-to-r from-blue-700 via-sky-500 to-teal-400" />
 
-            {/* Main Headings */}
-            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-slate-900 leading-tight">
-              Welcome to <span className="bg-gradient-to-r from-blue-700 to-sky-600 bg-clip-text text-transparent">Varma Nursing Home</span>
-            </h1>
+              <div className="p-8 sm:p-12 lg:p-16 text-center max-w-3xl mx-auto">
+                {/* Hospital Emblem & Badge */}
+                <div className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-sky-50 border border-sky-200 text-sky-800 text-xs font-semibold mb-6 shadow-xs">
+                  <Stethoscope className="h-4 w-4 text-blue-600" />
+                  <span>{clinicName} • Digital Clinic Portal</span>
+                </div>
 
-            <p className="mt-4 text-lg sm:text-xl font-medium text-slate-600">
-              Patient Registration System
-            </p>
+                {/* Main Headings */}
+                <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-slate-900 leading-tight">
+                  Welcome to <span className="bg-gradient-to-r from-blue-700 to-sky-600 bg-clip-text text-transparent">{clinicName}</span>
+                </h1>
 
-            <p className="mt-3 text-sm text-slate-500 max-w-xl mx-auto leading-relaxed">
-              Please initiate new patient clinical registration. Complete patient identity,
-              demographics, and vital signs including blood pressure, height, and weight for OPD consultation.
-            </p>
+                <p className="mt-4 text-lg sm:text-xl font-medium text-slate-600">
+                  Patient Registration System
+                </p>
 
-            {/* Prominent Next / Start Registration Button */}
-            <div className="mt-10 flex flex-col sm:flex-row items-center justify-center gap-4">
-              <button
-                type="button"
-                onClick={onStartRegistration}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-3 px-8 py-4 rounded-xl bg-gradient-to-r from-blue-700 to-sky-600 hover:from-blue-800 hover:to-sky-700 text-white font-semibold text-base shadow-lg shadow-blue-600/25 hover:shadow-xl hover:shadow-blue-600/35 hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 cursor-pointer"
-              >
-                <UserPlus className="h-5 w-5" />
-                <span>Next – Register Patient</span>
-                <ArrowRight className="h-5 w-5" />
-              </button>
-            </div>
+                <p className="mt-3 text-sm text-slate-500 max-w-xl mx-auto leading-relaxed">
+                  Please initiate new patient clinical registration. Complete patient identity,
+                  demographics, and vital signs including blood pressure, height, and weight for OPD consultation.
+                </p>
 
-            {/* Quick Checklist / Reassurance */}
-            <div className="mt-8 flex flex-wrap items-center justify-center gap-y-2 gap-x-6 text-xs text-slate-500 font-medium">
-              <span className="flex items-center gap-1.5">
-                <CheckCircle2 className="h-4 w-4 text-emerald-500" /> Instant Vitals Recording
-              </span>
-              <span className="flex items-center gap-1.5">
-                <CheckCircle2 className="h-4 w-4 text-emerald-500" /> Automatic Timestamping
-              </span>
-              <span className="flex items-center gap-1.5">
-                <CheckCircle2 className="h-4 w-4 text-emerald-500" /> Verified Clinical Intake
-              </span>
+                {/* Two Registration Options: New Patient & Existing Patient */}
+                <div className="mt-10 flex flex-col sm:flex-row items-center justify-center gap-4">
+                  <button
+                    type="button"
+                    onClick={onNewPatient}
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-3 px-8 py-4 rounded-xl bg-gradient-to-r from-blue-700 to-sky-600 hover:from-blue-800 hover:to-sky-700 text-white font-semibold text-base shadow-lg shadow-blue-600/25 hover:shadow-xl hover:shadow-blue-600/35 hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 cursor-pointer"
+                  >
+                    <UserPlus className="h-5 w-5" />
+                    <span>New Patient</span>
+                    <ArrowRight className="h-5 w-5" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={onExistingPatient}
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-3 px-8 py-4 rounded-xl bg-white hover:bg-sky-50 text-blue-700 border-2 border-blue-200 hover:border-blue-400 font-semibold text-base shadow-md shadow-slate-200/60 hover:shadow-lg hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 cursor-pointer"
+                  >
+                    <UserSearch className="h-5 w-5 text-blue-600" />
+                    <span>Existing Patient</span>
+                    <ArrowRight className="h-5 w-5 text-blue-600" />
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
 
-          {/* Features Grid inside Card footer */}
-          <div className="bg-slate-50/80 border-t border-sky-100 p-6 sm:p-8">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-              <div className="flex items-start gap-3.5 p-3 rounded-xl bg-white border border-slate-200/80 shadow-xs">
-                <div className="p-2.5 rounded-lg bg-blue-50 text-blue-700 shrink-0">
-                  <HeartPulse className="h-5 w-5" />
-                </div>
-                <div className="text-left">
-                  <h4 className="text-sm font-semibold text-slate-900">Vitals & BP Tracking</h4>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Records Systolic & Diastolic readings with automatic standard verification.
-                  </p>
-                </div>
-              </div>
+          {/* Desktop Right QR Slot */}
+          <div className="hidden lg:flex items-center justify-start min-h-[240px]">
+            {qrSide === 'right' && (
+              <QrCodeCard url={registrationUrl} clinicName={clinicName} direction="right" visible={qrVisible} />
+            )}
+          </div>
 
-              <div className="flex items-start gap-3.5 p-3 rounded-xl bg-white border border-slate-200/80 shadow-xs">
-                <div className="p-2.5 rounded-lg bg-sky-50 text-sky-700 shrink-0">
-                  <FileText className="h-5 w-5" />
-                </div>
-                <div className="text-left">
-                  <h4 className="text-sm font-semibold text-slate-900">Digital Patient Sheet</h4>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Follows Varma Nursing Home standardized clinic registration format.
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-3.5 p-3 rounded-xl bg-white border border-slate-200/80 shadow-xs">
-                <div className="p-2.5 rounded-lg bg-teal-50 text-teal-700 shrink-0">
-                  <ShieldCheck className="h-5 w-5" />
-                </div>
-                <div className="text-left">
-                  <h4 className="text-sm font-semibold text-slate-900">Patient Confidentiality</h4>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Compliant clinical records intake with audit timestamping.
-                  </p>
-                </div>
-              </div>
-            </div>
+          {/* Tablet / Mobile QR Section (below welcome card) */}
+          <div className="flex lg:hidden justify-center">
+            <QrCodeCard url={registrationUrl} clinicName={clinicName} />
           </div>
         </div>
       </div>
     </div>
   );
 };
-

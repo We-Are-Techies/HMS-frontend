@@ -17,10 +17,15 @@ import { formatPatientName } from '../../types/registration';
 
 interface PatientDetailModalProps {
   patient: BackendPatientRegistrationResponse | null;
+  clinicName?: string;
   onClose: () => void;
 }
 
-export const PatientDetailModal: React.FC<PatientDetailModalProps> = ({ patient, onClose }) => {
+export const PatientDetailModal: React.FC<PatientDetailModalProps> = ({
+  patient,
+  clinicName = 'Varma Nursing Home',
+  onClose,
+}) => {
   const [copied, setCopied] = React.useState(false);
 
   if (!patient) return null;
@@ -69,7 +74,7 @@ export const PatientDetailModal: React.FC<PatientDetailModalProps> = ({ patient,
             </div>
             <div>
               <h3 className="font-bold text-lg text-white">Patient Clinical Intake Record</h3>
-              <p className="text-xs text-sky-200 font-mono">{patient.clinicName ?? 'Varma Nursing Home'} • Registration Summary</p>
+              <p className="text-xs text-sky-200 font-mono">{patient.clinicName ?? clinicName} • Registration Summary</p>
             </div>
           </div>
           <button

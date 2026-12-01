@@ -13,18 +13,32 @@ export interface PatientIdentity {
   phone?: string;
 }
 
-export function formatPatientName({ title, name }: PatientIdentity): string {
+export function formatPatientName({ title, name }: Pick<PatientIdentity, 'title' | 'name'>): string {
   return title ? `${title} ${name}` : name;
 }
 
-export interface PatientMatch {
+export interface UserSummary {
+  _id: string;
+  name: string;
+  age: number;
+  phone: string;
   patientId: number | string;
-  patientIdentity: PatientIdentity;
+}
+
+export interface PatientMatch {
+  userId?: string;
+  patientId: number | string;
+  patientIdentity: Omit<PatientIdentity, 'gender'> & { gender?: Gender };
+  bodyMeasurements?: { height?: number; weight?: number };
+  bloodPressureVitals?: { systolic?: number; diastolic?: number };
+  clinicName?: string;
 }
 
 export interface CreatePatientRegistrationPayload {
   clinicName: string;
   language: Language;
+  userId?: string;
+  useExistingUser?: boolean;
   patientIdentity: PatientIdentity;
   bodyMeasurements: { height?: number; weight?: number };
   bloodPressureVitals: { systolic?: number; diastolic?: number };
@@ -32,10 +46,17 @@ export interface CreatePatientRegistrationPayload {
 
 export interface BackendPatientRegistrationResponse extends Omit<CreatePatientRegistrationPayload, 'clinicName' | 'language'> {
   _id: string;
+  userId?: string;
   patientId?: number | string;
   clinicName?: string;
   language?: Language;
   registrationTimestamp: { date: string; time: string };
   createdAt: string;
   updatedAt: string;
+}
+
+export interface CheckPhoneResponse {
+  exists: boolean;
+  user?: UserSummary;
+  latestRegistration?: BackendPatientRegistrationResponse | null;
 }

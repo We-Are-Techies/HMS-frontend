@@ -14,11 +14,16 @@ import { adminService } from '../../api/admin.service';
 import type { AdminUser } from '../../types/admin';
 
 interface AdminLoginProps {
+  clinicName?: string;
   onLoginSuccess: (admin: AdminUser) => void;
   onBackToPortal: () => void;
 }
 
-export const AdminLogin: React.FC<AdminLoginProps> = ({ onLoginSuccess, onBackToPortal }) => {
+export const AdminLogin: React.FC<AdminLoginProps> = ({
+  clinicName = 'Varma Nursing Home',
+  onLoginSuccess,
+  onBackToPortal,
+}) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -90,7 +95,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onLoginSuccess, onBackTo
           </div>
           <h2 className="text-2xl font-bold text-slate-900 tracking-tight">Admin Portal</h2>
           <p className="text-xs text-slate-500 mt-1">
-            Varma Nursing Home • Clinical Operations & Patient Management
+            {clinicName} • Clinical Operations & Patient Management
           </p>
         </div>
 
