@@ -5,6 +5,25 @@ export interface AdminUser {
   name: string;
   email: string;
   role: string;
+  clinicName?: string;
+}
+
+export interface UpdateAdminProfilePayload {
+  email?: string;
+  password?: string;
+  clinicName?: string;
+}
+
+export interface UpdateAdminProfileResponse {
+  statusCode: number;
+  success: boolean;
+  message: string;
+  admin: AdminUser;
+}
+
+export interface ClinicSettingsResponse {
+  statusCode: number;
+  clinicName: string;
 }
 
 export interface AdminLoginCredentials {

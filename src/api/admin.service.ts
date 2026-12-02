@@ -3,10 +3,13 @@ import type {
   AdminLoginCredentials,
   AdminLoginResponse,
   AdminProfileResponse,
+  ClinicSettingsResponse,
   DashboardStatsResponse,
   AdminPatientsQueryParams,
   AdminPaginatedPatientsResponse,
   AdminSinglePatientResponse,
+  UpdateAdminProfilePayload,
+  UpdateAdminProfileResponse,
 } from '../types/admin';
 
 export const adminService = {
@@ -34,6 +37,22 @@ export const adminService = {
    */
   async getProfile(): Promise<AdminProfileResponse> {
     const response = await apiClient.get<AdminProfileResponse>('/v1/admin/auth/profile');
+    return response.data;
+  },
+
+  /**
+   * Update Admin Email, Password, and Global Clinic Name: PATCH /api/v1/admin/auth/profile
+   */
+  async updateProfile(payload: UpdateAdminProfilePayload): Promise<UpdateAdminProfileResponse> {
+    const response = await apiClient.patch<UpdateAdminProfileResponse>('/v1/admin/auth/profile', payload);
+    return response.data;
+  },
+
+  /**
+   * Public Clinic Settings: GET /api/v1/admin/auth/clinic-settings
+   */
+  async getClinicSettings(): Promise<ClinicSettingsResponse> {
+    const response = await apiClient.get<ClinicSettingsResponse>('/v1/admin/auth/clinic-settings');
     return response.data;
   },
 

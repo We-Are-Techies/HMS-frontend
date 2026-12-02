@@ -14,3 +14,33 @@ body {
   background-color: #f8fafc;
   color: #0f172a;
 }
+
+@keyframes qr-slide-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes qr-slide-in-left {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.animate-qr-slide-right {
+  animation: qr-slide-in-right 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-qr-slide-left {
+  animation: qr-slide-in-left 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}

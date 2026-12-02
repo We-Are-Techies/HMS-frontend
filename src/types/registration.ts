@@ -1,81 +1,62 @@
-export interface PatientRegistrationData {
+export const genders = ['Male', 'Female', 'Transgender', 'Prefer not to disclose'] as const;
+export type Gender = (typeof genders)[number];
+export type Language = 'en' | 'ta';
+export const patientTitles = ['Mr', 'Ms', 'Mrs', 'Baby'] as const;
+export type PatientTitle = (typeof patientTitles)[number];
+
+export interface PatientIdentity {
   name: string;
-  age: string;
-  gender: '1. Male' | '2. Female' | '';
-  height: string;
-  weight: string;
-  systolicBP: string;
-  diastolicBP: string;
-  registrationDate: string;
-  registrationTime: string;
+  title?: PatientTitle;
+  age: number;
+  ageMonths?: number;
+  gender: Gender;
+  phone?: string;
 }
 
-export interface PatientRecord extends PatientRegistrationData {
-  id: string;
-  submittedAt: string;
-  bmi?: number;
-  bmiCategory?: string;
-  bpCategory?: string;
+export function formatPatientName({ title, name }: Pick<PatientIdentity, 'title' | 'name'>): string {
+  return title ? `${title} ${name}` : name;
 }
 
-export interface FormErrors {
-  name?: string;
-  age?: string;
-  gender?: string;
-  height?: string;
-  weight?: string;
-  systolicBP?: string;
-  diastolicBP?: string;
-  general?: string;
-}
-
-// Backend DTO mapping
-export interface CreatePatientRegistrationPayload {
-  patientIdentity: {
-    name: string;
-    age: number;
-    gender: 'Male' | 'Female';
-  };
-  bodyMeasurements: {
-    height: number;
-    weight: number;
-  };
-  bloodPressureVitals: {
-    systolic: number;
-    diastolic: number;
-  };
-}
-
-export interface BackendPatientRegistrationResponse {
+export interface UserSummary {
   _id: string;
-  patientIdentity: {
-    name: string;
-    age: number;
-    gender: 'Male' | 'Female';
-  };
-  bodyMeasurements: {
-    height: number;
-    weight: number;
-  };
-  bloodPressureVitals: {
-    systolic: number;
-    diastolic: number;
-  };
-  registrationTimestamp: {
-    date: string;
-    time: string;
-  };
+  name: string;
+  age: number;
+  phone: string;
+  patientId: number | string;
+}
+
+export interface PatientMatch {
+  userId?: string;
+  patientId: number | string;
+  patientIdentity: Omit<PatientIdentity, 'gender'> & { gender?: Gender };
+  bodyMeasurements?: { height?: number; weight?: number };
+  bloodPressureVitals?: { systolic?: number; diastolic?: number };
+  clinicName?: string;
+}
+
+export interface CreatePatientRegistrationPayload {
+  clinicName: string;
+  language: Language;
+  userId?: string;
+  useExistingUser?: boolean;
+  patientIdentity: PatientIdentity;
+  bodyMeasurements: { height?: number; weight?: number };
+  bloodPressureVitals: { systolic?: number; diastolic?: number };
+}
+
+export interface BackendPatientRegistrationResponse extends Omit<CreatePatientRegistrationPayload, 'clinicName' | 'language'> {
+  _id: string;
+  userId?: string;
+  patientId?: number | string;
+  clinicName?: string;
+  language?: Language;
+  registrationTimestamp: { date: string; time: string };
   createdAt: string;
   updatedAt: string;
 }
 
-export interface PaginatedPatientResponse {
-  statusCode: number;
-  data: BackendPatientRegistrationResponse[];
-  meta: {
-    total: number;
-    page: number;
-    limit: number;
-    totalPages: number;
-  };
+export interface CheckPhoneResponse {
+  exists: boolean;
+  user?: UserSummary;
+  latestRegistration?: BackendPatientRegistrationResponse | null;
 }

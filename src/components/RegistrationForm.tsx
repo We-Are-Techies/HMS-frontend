@@ -1,813 +1,1041 @@
-import React, { useState, useEffect } from 'react';
-import { 
-  ArrowLeft, 
-  CheckCircle, 
-  Calendar, 
-  Clock, 
-  User, 
-  Activity, 
-  HeartPulse, 
-  Ruler, 
-  Weight as WeightIcon, 
-  RotateCcw, 
-  Info, 
-  ShieldCheck, 
+import { useEffect, useRef, useState } from 'react';
+import type { FormEvent } from 'react';
+import {
+  Activity,
   AlertCircle,
-  AlertTriangle
+  ArrowLeft,
+  CheckCircle2,
+  HeartPulse,
+  Ruler,
+  Search,
+  ShieldCheck,
+  User,
+  UserCheck,
 } from 'lucide-react';
-import type { PatientRegistrationData, FormErrors, PatientRecord } from '../types/registration';
+import { formatPatientName, genders, patientTitles } from '../types/registration';
+import type {
+  BackendPatientRegistrationResponse,
+  Gender,
+  PatientMatch,
+  PatientTitle,
+  UserSummary,
+} from '../types/registration';
 import { patientRegistrationService } from '../api/patientRegistration.service';
 
 interface RegistrationFormProps {
+  mode: 'new' | 'existing';
+  clinicName: string;
   onBack: () => void;
-  onSubmitSuccess: (record: PatientRecord) => void;
+  onSubmitSuccess: (record: BackendPatientRegistrationResponse, isConsultation: boolean) => void;
 }
 
-// Helpers for current date & time formatted
-const getCurrentDate = () => {
-  const today = new Date();
-  const day = String(today.getDate()).padStart(2, '0');
-  const month = String(today.getMonth() + 1).padStart(2, '0');
-  const year = today.getFullYear();
-  return `${day}/${month}/${year}`;
+const initialFields = {
+  name: '',
+  title: '' as PatientTitle | '',
+  phone: '',
+  age: '',
+  ageMonths: '',
+  gender: '',
+  weight: '',
+  height: '',
+  systolic: '',
+  diastolic: '',
 };
 
-const getCurrentTime = () => {
-  const today = new Date();
-  return today.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
-};
+const fieldClass =
+  'w-full px-4 py-2.5 rounded-lg border border-slate-300 text-sm text-slate-900 bg-white transition-all hover:border-slate-400 focus:outline-none focus:ring-2 focus:border-blue-600 focus:ring-blue-100';
+const buttonClass =
+  'rounded-xl bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-blue-600/20 hover:bg-blue-800 disabled:opacity-50 cursor-pointer';
+const headingClass =
+  'flex items-center gap-2 border-b border-slate-200 pb-3 mb-2 font-bold uppercase tracking-wide text-slate-900 sm:col-span-2';
+const optionalNumber = (value: string) => (value === '' ? undefined : Number(value));
 
-export const RegistrationForm: React.FC<RegistrationFormProps> = ({ onBack, onSubmitSuccess }) => {
+export function RegistrationForm({ mode, clinicName, onBack, onSubmitSuccess }: RegistrationFormProps) {
+  const [fields, setFields] = useState(initialFields);
+  const [fieldErrors, setFieldErrors] = useState<{
+    phone?: string;
+    age?: string;
+    ageMonths?: string;
+    weight?: string;
+    height?: string;
+    systolic?: string;
+    diastolic?: string;
+  }>({});
 
-  const [formData, setFormData] = useState<PatientRegistrationData>({
-    name: '',
-    age: '',
-    gender: '',
-    height: '',
-    weight: '',
-    systolicBP: '',
-    diastolicBP: '',
-    registrationDate: getCurrentDate(),
-    registrationTime: getCurrentTime(),
-  });
+  // Existing Patient mode state
+  const [identifier, setIdentifier] = useState('');
+  const [matches, setMatches] = useState<PatientMatch[]>([]);
+  const [selectedId, setSelectedId] = useState('');
+  const [selectedUserId, setSelectedUserId] = useState('');
+  const [searching, setSearching] = useState(false);
 
-  const [errors, setErrors] = useState<FormErrors>({});
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [touchState, setTouchState] = useState<Record<string, boolean>>({});
-  const [apiError, setApiError] = useState<string | null>(null);
+  // New Patient mode duplicate phone check state
+  const [checkingPhone, setCheckingPhone] = useState(false);
+  const [existingPhoneMatch, setExistingPhoneMatch] = useState<{
+    user: UserSummary;
+    latestRegistration?: BackendPatientRegistrationResponse | null;
+  } | null>(null);
+  const [linkedUser, setLinkedUser] = useState<UserSummary | null>(null);
 
-  // Keep auto-generated time fresh every second until submitted
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+
+  const searchController = useRef<AbortController | null>(null);
+  const phoneCheckController = useRef<AbortController | null>(null);
+
   useEffect(() => {
-    const timer = setInterval(() => {
-      setFormData((prev) => ({
-        ...prev,
-        registrationTime: getCurrentTime(),
-      }));
-    }, 1000);
-
-    return () => clearInterval(timer);
+    return () => {
+      searchController.current?.abort();
+      phoneCheckController.current?.abort();
+    };
   }, []);
 
-  // Validation logic
-  const validateField = (name: keyof PatientRegistrationData, value: string): string | undefined => {
-    switch (name) {
-      case 'name':
-        if (!value.trim()) return 'Name of the customer is required';
-        if (value.trim().length < 2) return 'Please enter a valid full name';
-        return undefined;
-
-      case 'age': {
-        if (!value.trim()) return 'Age is required (in years)';
-        const ageNum = Number(value);
-        if (!/^\d+$/.test(value)) return 'Age must be a whole number (no decimals)';
-        if (ageNum <= 0 || ageNum > 125) return 'Age must be between 1 and 125 years';
-        return undefined;
-      }
-
-      case 'gender':
-        if (!value) return 'Please select a gender from dropdown';
-        return undefined;
-
-      case 'height': {
-        if (!value.trim()) return 'Height is required (in cm)';
-        const heightNum = Number(value);
-        if (!/^\d+$/.test(value)) return 'Height must be a whole number in cm (no decimals)';
-        if (heightNum < 30 || heightNum > 260) return 'Height must be between 30 cm and 260 cm';
-        return undefined;
-      }
-
-      case 'weight': {
-        if (!value.trim()) return 'Weight is required (in Kg)';
-        const weightNum = Number(value);
-        if (!/^\d+$/.test(value)) return 'Weight must be a whole number in Kg (no decimals)';
-        if (weightNum < 1 || weightNum > 350) return 'Weight must be between 1 Kg and 350 Kg';
-        return undefined;
-      }
-
-      case 'systolicBP': {
-        if (!value.trim()) return 'Systolic BP is required (mmHg)';
-        const sys = Number(value);
-        if (!/^\d+$/.test(value)) return 'Systolic BP must be a whole number';
-        if (sys < 50 || sys > 260) return 'Systolic BP must be between 50 and 260 mmHg';
-        return undefined;
-      }
-
-      case 'diastolicBP': {
-        if (!value.trim()) return 'Diastolic BP is required (mmHg)';
-        const dia = Number(value);
-        if (!/^\d+$/.test(value)) return 'Diastolic BP must be a whole number';
-        if (dia < 30 || dia > 160) return 'Diastolic BP must be between 30 and 160 mmHg';
-        if (formData.systolicBP && dia >= Number(formData.systolicBP)) {
-          return 'Diastolic BP must be lower than Systolic BP';
-        }
-        return undefined;
-      }
-
-      default:
-        return undefined;
-    }
+  const clearPatient = () => {
+    searchController.current?.abort();
+    setSearching(false);
+    setMatches([]);
+    setSelectedId('');
+    setSelectedUserId('');
+    setFields(initialFields);
+    setFieldErrors({});
+    setError('');
   };
 
-  const handleInputChange = (field: keyof PatientRegistrationData, value: string) => {
-    // Enforce integer-only on numeric fields
-    if (['age', 'height', 'weight', 'systolicBP', 'diastolicBP'].includes(field)) {
-      // allow empty string or digits only
-      if (value !== '' && !/^\d*$/.test(value)) {
-        return; // reject decimals and non-digit characters
-      }
-    }
-
-    setFormData((prev) => ({ ...prev, [field]: value }));
-    setTouchState((prev) => ({ ...prev, [field]: true }));
-
-    // Real-time inline error clearing/checking
-    const fieldError = validateField(field, value);
-    setErrors((prev) => ({ ...prev, [field]: fieldError }));
-  };
-
-  const validateAll = (): boolean => {
-    const newErrors: FormErrors = {};
-    (Object.keys(formData) as Array<keyof PatientRegistrationData>).forEach((key) => {
-      if (key !== 'registrationDate' && key !== 'registrationTime') {
-        const error = validateField(key, formData[key]);
-        if (error) newErrors[key as keyof FormErrors] = error;
-      }
+  const selectPatient = (match: PatientMatch) => {
+    const { userId, patientId, patientIdentity, bodyMeasurements, bloodPressureVitals } = match;
+    setSelectedId(String(patientId));
+    setSelectedUserId(userId ?? '');
+    setFields({
+      name: patientIdentity.name ?? '',
+      title: patientIdentity.title ?? '',
+      phone: patientIdentity.phone ?? '',
+      age: patientIdentity.age != null ? String(patientIdentity.age) : '',
+      ageMonths: patientIdentity.ageMonths != null ? String(patientIdentity.ageMonths) : '',
+      gender: patientIdentity.gender ?? '',
+      weight: bodyMeasurements?.weight != null ? String(bodyMeasurements.weight) : '',
+      height: bodyMeasurements?.height != null ? String(bodyMeasurements.height) : '',
+      systolic: bloodPressureVitals?.systolic != null ? String(bloodPressureVitals.systolic) : '',
+      diastolic: bloodPressureVitals?.diastolic != null ? String(bloodPressureVitals.diastolic) : '',
     });
+    setFieldErrors({});
+    setError('');
+  };
 
-    // Cross-field validation for BP
-    if (formData.systolicBP && formData.diastolicBP) {
-      if (Number(formData.diastolicBP) >= Number(formData.systolicBP)) {
-        newErrors.diastolicBP = 'Diastolic BP must be strictly less than Systolic BP';
+  const findPatient = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!identifier.trim()) return;
+    clearPatient();
+    const request = new AbortController();
+    searchController.current = request;
+    setSearching(true);
+    try {
+      const found = await patientRegistrationService.lookup(identifier.trim(), request.signal);
+      if (request.signal.aborted) return;
+      setMatches(found);
+      if (found.length === 1) {
+        selectPatient(found[0]);
+      } else if (!found.length) {
+        setError('No matching patient found for that Patient ID or mobile number.');
       }
+    } catch (failure) {
+      if (!request.signal.aborted) {
+        setError(failure instanceof Error ? failure.message : 'Unable to find patient. Please try again.');
+      }
+    } finally {
+      if (!request.signal.aborted) setSearching(false);
+    }
+  };
+
+  const runPhoneExistsCheck = async (digits: string) => {
+    if (mode !== 'new' || digits.length !== 10) return;
+    if (linkedUser && linkedUser.phone === digits) return;
+
+    phoneCheckController.current?.abort();
+    const request = new AbortController();
+    phoneCheckController.current = request;
+    setCheckingPhone(true);
+    try {
+      const result = await patientRegistrationService.checkPhone(digits, request.signal);
+      if (request.signal.aborted) return;
+      if (result.exists && result.user) {
+        setExistingPhoneMatch({
+          user: result.user,
+          latestRegistration: result.latestRegistration,
+        });
+      } else {
+        setExistingPhoneMatch(null);
+      }
+    } catch {
+      // Silently ignore aborted or transient check errors; backend submit also enforces uniqueness
+    } finally {
+      if (!request.signal.aborted) setCheckingPhone(false);
+    }
+  };
+
+  const handleUseExistingProfile = () => {
+    if (!existingPhoneMatch) return;
+    const { user, latestRegistration } = existingPhoneMatch;
+    setLinkedUser(user);
+    setExistingPhoneMatch(null);
+    setError('');
+
+    setFields((previous) => ({
+      ...previous,
+      name: user.name,
+      age: String(user.age),
+      phone: user.phone,
+      title: latestRegistration?.patientIdentity?.title ?? previous.title,
+      ageMonths:
+        latestRegistration?.patientIdentity?.ageMonths != null
+          ? String(latestRegistration.patientIdentity.ageMonths)
+          : previous.ageMonths,
+      gender: latestRegistration?.patientIdentity?.gender ?? previous.gender,
+    }));
+
+    setFieldErrors((previous) => ({
+      ...previous,
+      phone: undefined,
+      age: undefined,
+    }));
+  };
+
+  const handleUnlinkExistingProfile = () => {
+    setLinkedUser(null);
+    setExistingPhoneMatch(null);
+    setFields((previous) => ({ ...previous, phone: '' }));
+  };
+
+  // Phone input: strictly digits only, max 10 digits
+  const handlePhoneChange = (val: string) => {
+    const digits = val.replace(/\D/g, '').slice(0, 10);
+    setFields((previous) => ({ ...previous, phone: digits }));
+
+    if (linkedUser && linkedUser.phone !== digits) {
+      setLinkedUser(null);
+    }
+    if (existingPhoneMatch && existingPhoneMatch.user.phone !== digits) {
+      setExistingPhoneMatch(null);
     }
 
-    setErrors(newErrors);
-    setTouchState({
-      name: true,
-      age: true,
-      gender: true,
-      height: true,
-      weight: true,
-      systolicBP: true,
-      diastolicBP: true,
-    });
-    return Object.keys(newErrors).length === 0;
-  };
-
-  const handleReset = () => {
-    setFormData({
-      name: '',
-      age: '',
-      gender: '',
-      height: '',
-      weight: '',
-      systolicBP: '',
-      diastolicBP: '',
-      registrationDate: getCurrentDate(),
-      registrationTime: getCurrentTime(),
-    });
-    setErrors({});
-    setTouchState({});
-  };
-
-  // Calculated BMI
-  const calculateBMI = () => {
-    const h = Number(formData.height);
-    const w = Number(formData.weight);
-    if (h > 0 && w > 0) {
-      const heightInMeters = h / 100;
-      const bmiVal = Number((w / (heightInMeters * heightInMeters)).toFixed(1));
-      let category = 'Normal';
-      let colorClass = 'text-emerald-700 bg-emerald-50 border-emerald-200';
-      if (bmiVal < 18.5) {
-        category = 'Underweight';
-        colorClass = 'text-amber-700 bg-amber-50 border-amber-200';
-      } else if (bmiVal >= 25 && bmiVal < 30) {
-        category = 'Overweight';
-        colorClass = 'text-amber-700 bg-amber-50 border-amber-200';
-      } else if (bmiVal >= 30) {
-        category = 'Obese';
-        colorClass = 'text-rose-700 bg-rose-50 border-rose-200';
-      }
-      return { bmiVal, category, colorClass };
+    if (digits.length > 0 && digits.length < 10) {
+      setFieldErrors((previous) => ({
+        ...previous,
+        phone: `Telephone number must be exactly 10 digits (${digits.length}/10)`,
+      }));
+    } else {
+      setFieldErrors((previous) => ({ ...previous, phone: undefined }));
     }
-    return null;
+
+    if (mode === 'new' && digits.length === 10) {
+      void runPhoneExistsCheck(digits);
+    }
   };
 
-  // Blood Pressure Category
-  const getBPCategory = () => {
-    const sys = Number(formData.systolicBP);
-    const dia = Number(formData.diastolicBP);
-    if (sys > 0 && dia > 0 && dia < sys) {
-      if (sys < 120 && dia < 80) {
-        return { label: 'Normal Blood Pressure', color: 'text-emerald-700 bg-emerald-50 border-emerald-200' };
+  const handlePhoneBlur = () => {
+    if (fields.phone && fields.phone.length !== 10) {
+      setFieldErrors((previous) => ({ ...previous, phone: 'Telephone number must be exactly 10 digits' }));
+    } else if (mode === 'new' && fields.phone.length === 10 && !linkedUser && !existingPhoneMatch) {
+      void runPhoneExistsCheck(fields.phone);
+    }
+  };
+
+  // Age input: 0 to 120, digits only, no negative
+  const handleAgeChange = (val: string) => {
+    const digits = val.replace(/\D/g, '').slice(0, 3);
+    if (digits === '') {
+      setFields((previous) => ({ ...previous, age: '' }));
+      setFieldErrors((previous) => ({ ...previous, age: undefined }));
+      return;
+    }
+    const num = parseInt(digits, 10);
+    if (num > 120) {
+      setFieldErrors((previous) => ({ ...previous, age: 'Age must be between 0 and 120 years' }));
+      return;
+    }
+    setFieldErrors((previous) => ({ ...previous, age: undefined }));
+    setFields((previous) => ({ ...previous, age: digits }));
+  };
+
+  // Age Months: if >= 12, auto-calculate extra years into age field and remaining months into month field
+  const handleAgeMonthsChange = (val: string) => {
+    const digits = val.replace(/\D/g, '');
+    if (digits === '') {
+      setFields((previous) => ({ ...previous, ageMonths: '' }));
+      setFieldErrors((previous) => ({ ...previous, ageMonths: undefined }));
+      return;
+    }
+    const months = parseInt(digits, 10);
+    if (months >= 12) {
+      const extraYears = Math.floor(months / 12);
+      const remainingMonths = months % 12;
+      const currentAge = parseInt(fields.age || '0', 10);
+      const calculatedAge = currentAge + extraYears;
+      if (calculatedAge > 120) {
+        setFieldErrors((previous) => ({ ...previous, age: 'Total age cannot exceed 120 years', ageMonths: undefined }));
+        setFields((previous) => ({ ...previous, age: '120', ageMonths: '0' }));
+      } else {
+        setFields((previous) => ({
+          ...previous,
+          age: String(calculatedAge),
+          ageMonths: String(remainingMonths),
+        }));
+        setFieldErrors((previous) => ({ ...previous, age: undefined, ageMonths: undefined }));
       }
-      if (sys >= 120 && sys <= 129 && dia < 80) {
-        return { label: 'Elevated BP', color: 'text-yellow-700 bg-yellow-50 border-yellow-200' };
-      }
-      if ((sys >= 130 && sys <= 139) || (dia >= 80 && dia <= 89)) {
-        return { label: 'Stage 1 Hypertension', color: 'text-orange-700 bg-orange-50 border-orange-200' };
-      }
-      if (sys >= 140 || dia >= 90) {
-        return { label: 'Stage 2 Hypertension', color: 'text-rose-700 bg-rose-50 border-rose-200' };
+    } else {
+      setFields((previous) => ({ ...previous, ageMonths: digits }));
+      setFieldErrors((previous) => ({ ...previous, ageMonths: undefined }));
+    }
+  };
+
+  const handleAgeMonthsBlur = () => {
+    if (!fields.ageMonths) return;
+    const months = parseInt(fields.ageMonths, 10);
+    if (months >= 12) {
+      const extraYears = Math.floor(months / 12);
+      const remainingMonths = months % 12;
+      const currentAge = parseInt(fields.age || '0', 10);
+      const calculatedAge = currentAge + extraYears;
+      if (calculatedAge > 120) {
+        setFieldErrors((previous) => ({ ...previous, age: 'Total age cannot exceed 120 years', ageMonths: undefined }));
+        setFields((previous) => ({ ...previous, age: '120', ageMonths: '0' }));
+      } else {
+        setFields((previous) => ({
+          ...previous,
+          age: String(calculatedAge),
+          ageMonths: String(remainingMonths),
+        }));
+        setFieldErrors((previous) => ({ ...previous, age: undefined, ageMonths: undefined }));
       }
     }
-    return null;
   };
 
-  const bmiData = calculateBMI();
-  const bpCategory = getBPCategory();
+  // Weight: 1 to 200 kg, decimals allowed, max 3 digits for integer part
+  const handleWeightChange = (val: string) => {
+    if (val === '') {
+      setFields((previous) => ({ ...previous, weight: '' }));
+      setFieldErrors((previous) => ({ ...previous, weight: undefined }));
+      return;
+    }
+    if (!/^\d*\.?\d*$/.test(val)) return;
+    const parts = val.split('.');
+    if (parts[0].length > 3) return;
+    if (parts[1] !== undefined && parts[1].length > 1) return;
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setApiError(null);
+    const num = parseFloat(val);
+    if (!isNaN(num) && num > 200) {
+      setFieldErrors((previous) => ({ ...previous, weight: 'Weight must be between 1 and 200 kg' }));
+      return;
+    }
+    if (!isNaN(num) && num < 1 && !val.endsWith('.') && val !== '0') {
+      setFieldErrors((previous) => ({ ...previous, weight: 'Weight must be between 1 and 200 kg' }));
+    } else {
+      setFieldErrors((previous) => ({ ...previous, weight: undefined }));
+    }
+    setFields((previous) => ({ ...previous, weight: val }));
+  };
 
-    // Prevent duplicate form submissions while request is in flight
-    if (isSubmitting) return;
+  const handleWeightBlur = () => {
+    if (!fields.weight) return;
+    const num = parseFloat(fields.weight);
+    if (isNaN(num) || num < 1 || num > 200) {
+      setFieldErrors((previous) => ({ ...previous, weight: 'Weight must be between 1 and 200 kg' }));
+    } else {
+      setFieldErrors((previous) => ({ ...previous, weight: undefined }));
+    }
+  };
 
-    if (!validateAll()) {
+  // Height: 10 to 220 cm, NO decimals allowed (whole numbers only), max 3 digits
+  const handleHeightChange = (val: string) => {
+    const digits = val.replace(/\D/g, '').slice(0, 3);
+    if (digits === '') {
+      setFields((previous) => ({ ...previous, height: '' }));
+      setFieldErrors((previous) => ({ ...previous, height: undefined }));
+      return;
+    }
+    const num = parseInt(digits, 10);
+    if (num > 220) {
+      setFieldErrors((previous) => ({
+        ...previous,
+        height: 'Height must be between 10 and 220 cm (no decimals allowed)',
+      }));
+      return;
+    }
+    if (digits.length >= 2 && num < 10) {
+      setFieldErrors((previous) => ({
+        ...previous,
+        height: 'Height must be between 10 and 220 cm (no decimals allowed)',
+      }));
+    } else {
+      setFieldErrors((previous) => ({ ...previous, height: undefined }));
+    }
+    setFields((previous) => ({ ...previous, height: digits }));
+  };
+
+  const handleHeightBlur = () => {
+    if (!fields.height) return;
+    const num = parseInt(fields.height, 10);
+    if (isNaN(num) || num < 10 || num > 220) {
+      setFieldErrors((previous) => ({
+        ...previous,
+        height: 'Height must be between 10 and 220 cm (no decimals allowed)',
+      }));
+    } else {
+      setFieldErrors((previous) => ({ ...previous, height: undefined }));
+    }
+  };
+
+  // Systolic BP: whole numbers only, max 3 digits, 60 to 260 mmHg, optional
+  const handleSystolicChange = (val: string) => {
+    const digits = val.replace(/\D/g, '').slice(0, 3);
+    if (digits === '') {
+      setFields((previous) => ({ ...previous, systolic: '' }));
+      setFieldErrors((previous) => ({ ...previous, systolic: undefined }));
+      return;
+    }
+    const num = parseInt(digits, 10);
+    if (num > 260) {
+      setFieldErrors((previous) => ({ ...previous, systolic: 'Systolic BP must be between 60 and 260 mmHg' }));
+      return;
+    }
+    if (digits.length >= 2 && num < 60) {
+      setFieldErrors((previous) => ({ ...previous, systolic: 'Systolic BP must be between 60 and 260 mmHg' }));
+    } else {
+      setFieldErrors((previous) => ({ ...previous, systolic: undefined }));
+    }
+    setFields((previous) => ({ ...previous, systolic: digits }));
+  };
+
+  const handleSystolicBlur = () => {
+    if (!fields.systolic) return;
+    const num = parseInt(fields.systolic, 10);
+    if (isNaN(num) || num < 60 || num > 260) {
+      setFieldErrors((previous) => ({ ...previous, systolic: 'Systolic BP must be between 60 and 260 mmHg' }));
+    } else {
+      setFieldErrors((previous) => ({ ...previous, systolic: undefined }));
+    }
+  };
+
+  // Diastolic BP: whole numbers only, max 3 digits, 40 to 160 mmHg, optional
+  const handleDiastolicChange = (val: string) => {
+    const digits = val.replace(/\D/g, '').slice(0, 3);
+    if (digits === '') {
+      setFields((previous) => ({ ...previous, diastolic: '' }));
+      setFieldErrors((previous) => ({ ...previous, diastolic: undefined }));
+      return;
+    }
+    const num = parseInt(digits, 10);
+    if (num > 160) {
+      setFieldErrors((previous) => ({ ...previous, diastolic: 'Diastolic BP must be between 40 and 160 mmHg' }));
+      return;
+    }
+    if (digits.length >= 2 && num < 40) {
+      setFieldErrors((previous) => ({ ...previous, diastolic: 'Diastolic BP must be between 40 and 160 mmHg' }));
+    } else {
+      setFieldErrors((previous) => ({ ...previous, diastolic: undefined }));
+    }
+    setFields((previous) => ({ ...previous, diastolic: digits }));
+  };
+
+  const handleDiastolicBlur = () => {
+    if (!fields.diastolic) return;
+    const num = parseInt(fields.diastolic, 10);
+    if (isNaN(num) || num < 40 || num > 160) {
+      setFieldErrors((previous) => ({ ...previous, diastolic: 'Diastolic BP must be between 40 and 160 mmHg' }));
+    } else {
+      setFieldErrors((previous) => ({ ...previous, diastolic: undefined }));
+    }
+  };
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (submitting) return;
+    if (mode === 'existing' && !selectedId) {
+      setError('Please search and select an existing patient first.');
+      return;
+    }
+    setError('');
+
+    if (mode === 'new' && existingPhoneMatch && !linkedUser) {
+      setError('This mobile number is already registered. Please select "Use Existing Patient Profile" or enter another number.');
       return;
     }
 
-    setIsSubmitting(true);
+    // Phone validation: exactly 10 digits
+    if (!/^\d{10}$/.test(fields.phone)) {
+      setError('Telephone number must be exactly 10 digits.');
+      setFieldErrors((previous) => ({ ...previous, phone: 'Telephone number must be exactly 10 digits' }));
+      return;
+    }
 
+    // Age validation: 0 to 120
+    const ageNum = Number(fields.age);
+    if (fields.age === '' || isNaN(ageNum) || ageNum < 0 || ageNum > 120) {
+      setError('Age must be between 0 and 120 years.');
+      setFieldErrors((previous) => ({ ...previous, age: 'Age must be between 0 and 120 years' }));
+      return;
+    }
+
+    // Age months validation: 0 to 11
+    if (fields.ageMonths !== '') {
+      const m = Number(fields.ageMonths);
+      if (isNaN(m) || m < 0 || m > 11) {
+        setError('Age months must be between 0 and 11.');
+        setFieldErrors((previous) => ({ ...previous, ageMonths: 'Age months must be between 0 and 11' }));
+        return;
+      }
+    }
+
+    // Weight validation (optional): 1 to 200 kg
+    if (fields.weight !== '') {
+      const w = Number(fields.weight);
+      if (isNaN(w) || w < 1 || w > 200) {
+        setError('Weight must be between 1 and 200 kg.');
+        setFieldErrors((previous) => ({ ...previous, weight: 'Weight must be between 1 and 200 kg' }));
+        return;
+      }
+    }
+
+    // Height validation (optional): 10 to 220 cm, whole numbers only
+    if (fields.height !== '') {
+      const h = Number(fields.height);
+      if (isNaN(h) || !Number.isInteger(h) || h < 10 || h > 220) {
+        setError('Height must be between 10 and 220 cm (whole numbers only).');
+        setFieldErrors((previous) => ({
+          ...previous,
+          height: 'Height must be between 10 and 220 cm (no decimals allowed)',
+        }));
+        return;
+      }
+    }
+
+    // Systolic validation (optional): 60 to 260 mmHg, whole numbers only
+    if (fields.systolic !== '') {
+      const s = Number(fields.systolic);
+      if (isNaN(s) || !Number.isInteger(s) || s < 60 || s > 260) {
+        setError('Systolic BP must be between 60 and 260 mmHg (whole numbers only).');
+        setFieldErrors((previous) => ({ ...previous, systolic: 'Systolic BP must be between 60 and 260 mmHg' }));
+        return;
+      }
+    }
+
+    // Diastolic validation (optional): 40 to 160 mmHg, whole numbers only
+    if (fields.diastolic !== '') {
+      const d = Number(fields.diastolic);
+      if (isNaN(d) || !Number.isInteger(d) || d < 40 || d > 160) {
+        setError('Diastolic BP must be between 40 and 160 mmHg (whole numbers only).');
+        setFieldErrors((previous) => ({ ...previous, diastolic: 'Diastolic BP must be between 40 and 160 mmHg' }));
+        return;
+      }
+    }
+
+    // Clinic name & patient name
+    if (clinicName.trim() === '' || fields.name.trim().length < 2) {
+      setError('Please provide a valid clinic name and patient name (at least 2 characters).');
+      return;
+    }
+
+    setSubmitting(true);
     try {
-      // 1. Submit mapped DTO payload to NestJS Backend via POST /api/v1/patient-registrations
-      const createdRecord = await patientRegistrationService.createRegistration(formData);
+      const targetPatientId = mode === 'existing' ? selectedId : undefined;
+      const targetUserId = mode === 'existing' ? selectedUserId || undefined : linkedUser?._id;
 
-      // 2. Map server response (with server-generated timestamp & ObjectId)
-      const record: PatientRecord = {
-        id: createdRecord._id,
-        name: createdRecord.patientIdentity.name,
-        age: String(createdRecord.patientIdentity.age),
-        gender: createdRecord.patientIdentity.gender === 'Female' ? '2. Female' : '1. Male',
-        height: String(createdRecord.bodyMeasurements.height),
-        weight: String(createdRecord.bodyMeasurements.weight),
-        systolicBP: String(createdRecord.bloodPressureVitals.systolic),
-        diastolicBP: String(createdRecord.bloodPressureVitals.diastolic),
-        registrationDate: createdRecord.registrationTimestamp.date,
-        registrationTime: createdRecord.registrationTimestamp.time,
-        submittedAt: createdRecord.createdAt,
-        bmi: bmiData?.bmiVal,
-        bmiCategory: bmiData?.category,
-        bpCategory: bpCategory?.label,
-      };
-
-      // 3. Reset form on successful registration
-      handleReset();
-      setIsSubmitting(false);
-
-      // 4. Trigger success callback with saved document
-      onSubmitSuccess(record);
-    } catch (err: any) {
-      console.error('Patient registration error:', err);
-      setIsSubmitting(false);
-      const message = err.message || 'Failed to submit registration. Please ensure backend server is running.';
-      setApiError(message);
+      const record = await patientRegistrationService.createRegistration(
+        {
+          clinicName: clinicName.trim(),
+          language: 'en',
+          userId: targetUserId,
+          useExistingUser: Boolean(linkedUser),
+          patientIdentity: {
+            name: fields.name.trim(),
+            phone: fields.phone.trim(),
+            age: Number(fields.age),
+            title: fields.title || undefined,
+            ageMonths: optionalNumber(fields.ageMonths),
+            gender: fields.gender as Gender,
+          },
+          bodyMeasurements: {
+            weight: optionalNumber(fields.weight),
+            height: optionalNumber(fields.height),
+          },
+          bloodPressureVitals: {
+            systolic: optionalNumber(fields.systolic),
+            diastolic: optionalNumber(fields.diastolic),
+          },
+        },
+        targetPatientId,
+      );
+      onSubmitSuccess(record, mode === 'existing' || Boolean(linkedUser));
+    } catch (failure: any) {
+      const conflictData = failure?.response?.status === 409 ? failure.response.data : null;
+      if (conflictData?.code === 'MOBILE_ALREADY_REGISTERED' && conflictData?.existingUser) {
+        setExistingPhoneMatch({
+          user: conflictData.existingUser,
+          latestRegistration: conflictData.latestRegistration,
+        });
+        setError('');
+      } else {
+        setError(failure instanceof Error ? failure.message : 'Unable to save registration. Please try again.');
+      }
+    } finally {
+      setSubmitting(false);
     }
   };
 
+  const heightInMetres = Number(fields.height) / 100;
+  const weightInKg = Number(fields.weight);
+  const bmi =
+    heightInMetres >= 0.1 && heightInMetres <= 2.2 && weightInKg >= 1 && weightInKg <= 200
+      ? (weightInKg / (heightInMetres * heightInMetres)).toFixed(1)
+      : undefined;
+
   return (
-    <div className="py-8 sm:py-12 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto">
-      {/* Top Navigation & Breadcrumb */}
-      <div className="flex items-center justify-between mb-6">
+    <div lang="en" className="py-8 sm:py-12 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <button
           type="button"
           onClick={onBack}
+          disabled={submitting}
           className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 hover:text-blue-700 shadow-xs transition-colors cursor-pointer"
         >
           <ArrowLeft className="h-4 w-4" />
           <span>Back to Welcome</span>
         </button>
-
         <div className="flex items-center gap-2 text-xs font-medium text-slate-500 bg-sky-50/80 px-3 py-1.5 rounded-full border border-sky-100">
           <ShieldCheck className="h-4 w-4 text-blue-600" />
-          <span>Official Registration Form</span>
+          <span>
+            {mode === 'existing' ? 'Existing Patient Clinical Intake' : 'Official Registration Form'}
+          </span>
         </div>
       </div>
 
-      {/* Main Registration Card */}
-      <div className="bg-white rounded-2xl border border-sky-100 shadow-xl shadow-slate-200/50 overflow-hidden">
-        {/* Card Header with Varma Nursing Home Branding */}
+      <section className="bg-white rounded-2xl border border-sky-100 shadow-xl shadow-slate-200/50 overflow-hidden">
         <div className="bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 text-white p-6 sm:p-8 border-b border-blue-900">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <span className="text-xs uppercase tracking-wider font-semibold text-sky-400">
-                Varma Nursing Home • Clinic OPD Intake
+                {clinicName || 'Varma Nursing Home'} · Clinic OPD Intake
               </span>
-              <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight mt-1 text-white">
+              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight mt-1">
                 CLINIC PATIENT REGISTRATION
-              </h2>
-              <p className="text-xs sm:text-sm text-slate-300 mt-1">
-                Enter customer credentials and physiological vitals according to clinic registry standard.
-              </p>
+              </h1>
             </div>
-
             <div className="flex items-center gap-2 self-start sm:self-center px-3.5 py-1.5 rounded-lg bg-blue-900/60 border border-blue-700/50 text-xs text-sky-200">
-              <Activity className="h-4 w-4 text-sky-400 animate-pulse" />
-              <span>Live Patient Intake</span>
+              <Activity className="h-4 w-4 text-sky-400" />
+              <span>{mode === 'existing' ? 'Existing Patient Intake' : 'New Patient Intake'}</span>
             </div>
           </div>
         </div>
 
-        {/* Form Body */}
-        <form onSubmit={handleSubmit} noValidate className="p-6 sm:p-10 space-y-8">
-          {/* API Error Notification */}
-          {apiError && (
-            <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm flex items-start gap-3 shadow-xs">
-              <AlertTriangle className="h-5 w-5 text-rose-600 shrink-0 mt-0.5" />
-              <div className="flex-1">
-                <p className="font-bold text-rose-900">Registration Submission Failed</p>
-                <p className="text-xs text-rose-700 mt-1 leading-relaxed">{apiError}</p>
-              </div>
+        <div className="p-6 sm:p-10 space-y-6">
+          {/* Existing Patient Search Box at the top of the form */}
+          {mode === 'existing' && (
+            <div className="space-y-3 rounded-xl bg-sky-50/70 border border-sky-200 p-4 sm:p-5">
+              <form onSubmit={findPatient} className="flex flex-wrap items-end gap-3">
+                <label className="min-w-48 flex-1">
+                  <span className="block text-sm font-semibold text-slate-800 mb-1.5">
+                    Search Existing Patient (Patient ID or Mobile Number)
+                  </span>
+                  <div className="relative">
+                    <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                      <Search className="h-4 w-4" />
+                    </div>
+                    <input
+                      className={`${fieldClass} pl-10`}
+                      value={identifier}
+                      required
+                      maxLength={40}
+                      disabled={submitting}
+                      placeholder="Enter Patient ID or 10-digit mobile number"
+                      onChange={(event) => {
+                        if (selectedId) clearPatient();
+                        setError('');
+                        setIdentifier(event.target.value);
+                      }}
+                    />
+                  </div>
+                </label>
+                <button
+                  type="submit"
+                  className={buttonClass}
+                  disabled={submitting || searching || !identifier.trim()}
+                >
+                  {searching ? 'Searching…' : 'Search Patient'}
+                </button>
+              </form>
+
+              {matches.length > 1 && (
+                <label className="block text-sm font-medium text-slate-700 pt-1">
+                  <span className="block mb-1">Multiple patients matched. Select one:</span>
+                  <select
+                    className={fieldClass}
+                    value={selectedId}
+                    disabled={submitting}
+                    onChange={(event) => {
+                      const patient = matches.find((match) => String(match.patientId) === event.target.value);
+                      if (patient) selectPatient(patient);
+                      else {
+                        setSelectedId('');
+                        setSelectedUserId('');
+                        setFields(initialFields);
+                      }
+                    }}
+                  >
+                    <option value="">Select a patient</option>
+                    {matches.map((match) => (
+                      <option key={match.patientId} value={match.patientId}>
+                        {formatPatientName(match.patientIdentity)} · {match.patientIdentity.age} yr · {match.patientId}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+
+              {selectedId && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-emerald-50 border border-emerald-200 px-3.5 py-2.5 text-xs text-emerald-900">
+                  <div className="flex items-center gap-2 font-medium">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                    <span>
+                      Loaded existing patient profile · Patient ID:{' '}
+                      <strong className="font-mono">{selectedId}</strong>
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      clearPatient();
+                      setIdentifier('');
+                    }}
+                    className="text-emerald-700 hover:text-emerald-900 font-semibold underline cursor-pointer"
+                  >
+                    Clear search
+                  </button>
+                </div>
+              )}
             </div>
           )}
-          {/* SECTION 1: Patient Identity & Demographics */}
-          <div>
-            <div className="flex items-center gap-2 pb-3 mb-6 border-b border-slate-200">
-              <div className="p-1.5 rounded-md bg-blue-50 text-blue-700">
-                <User className="h-5 w-5" />
+
+          {mode === 'new' && !linkedUser && (
+            <p className="text-sm text-slate-600">A unique Patient ID is assigned automatically when you save.</p>
+          )}
+
+          {linkedUser && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-xs text-emerald-900">
+              <div className="flex items-center gap-2 font-medium">
+                <UserCheck className="h-4 w-4 text-emerald-600 shrink-0" />
+                <span>
+                  Linked to existing patient profile ({linkedUser.name}, Patient ID:{' '}
+                  <strong className="font-mono">{linkedUser.patientId}</strong>) — no duplicate user will be created.
+                </span>
               </div>
-              <h3 className="text-base font-bold text-slate-900 uppercase tracking-wide">
-                1. Patient Identity & Demographics
-              </h3>
+              <button
+                type="button"
+                onClick={handleUnlinkExistingProfile}
+                className="text-emerald-700 hover:text-emerald-900 font-semibold underline cursor-pointer"
+              >
+                Use different number
+              </button>
             </div>
+          )}
 
-            <div className="space-y-6">
-              {/* Field 1: NAME */}
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-2 md:gap-6 items-start">
-                <label 
-                  htmlFor="patient-name"
-                  className="md:col-span-3 text-sm font-bold text-slate-800 uppercase tracking-wide pt-2.5 flex items-center gap-1"
-                >
-                  NAME <span className="text-rose-500">*</span>
-                </label>
-                <div className="md:col-span-6">
-                  <div className="relative">
-                    <input
-                      id="patient-name"
-                      type="text"
-                      value={formData.name}
-                      onChange={(e) => handleInputChange('name', e.target.value)}
-                      placeholder="Name of the customer"
-                      className={`w-full px-4 py-2.5 rounded-lg border text-sm text-slate-900 bg-white placeholder-slate-400 transition-all focus:outline-none focus:ring-2 ${
-                        touchState.name && errors.name
-                          ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-200 bg-rose-50/20'
-                          : 'border-slate-300 hover:border-slate-400 focus:border-blue-600 focus:ring-blue-100'
-                      }`}
-                    />
-                  </div>
-                  {touchState.name && errors.name && (
-                    <p className="mt-1.5 text-xs text-rose-600 flex items-center gap-1">
-                      <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                      <span>{errors.name}</span>
-                    </p>
-                  )}
-                </div>
-                <div className="md:col-span-3 text-xs text-slate-500 pt-2.5 italic">
-                  Name of the customer
-                </div>
-              </div>
+          {error && (
+            <p role="alert" className="rounded-lg bg-red-50 border border-red-200 p-3 text-red-800 text-sm font-medium">
+              {error}
+            </p>
+          )}
 
-              {/* Field 2: AGE */}
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-2 md:gap-6 items-start">
-                <label 
-                  htmlFor="patient-age"
-                  className="md:col-span-3 text-sm font-bold text-slate-800 uppercase tracking-wide pt-2.5 flex items-center gap-1"
-                >
-                  AGE <span className="text-rose-500">*</span>
-                </label>
-                <div className="md:col-span-6">
-                  <div className="relative flex rounded-lg shadow-2xs">
-                    <input
-                      id="patient-age"
-                      type="text"
-                      inputMode="numeric"
-                      value={formData.age}
-                      onChange={(e) => handleInputChange('age', e.target.value)}
-                      placeholder="e.g. 42"
-                      className={`w-full px-4 py-2.5 rounded-l-lg border text-sm text-slate-900 bg-white placeholder-slate-400 transition-all focus:outline-none focus:ring-2 ${
-                        touchState.age && errors.age
-                          ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-200 bg-rose-50/20'
-                          : 'border-slate-300 hover:border-slate-400 focus:border-blue-600 focus:ring-blue-100'
-                      }`}
-                    />
-                    <span className="inline-flex items-center px-4 rounded-r-lg border border-l-0 border-slate-300 bg-slate-100 text-slate-700 text-xs font-semibold select-none">
-                      Years
-                    </span>
-                  </div>
-                  {touchState.age && errors.age && (
-                    <p className="mt-1.5 text-xs text-rose-600 flex items-center gap-1">
-                      <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                      <span>{errors.age}</span>
-                    </p>
-                  )}
-                </div>
-                <div className="md:col-span-3 text-xs text-slate-500 pt-2.5 italic">
-                  age in years. No decimals
-                </div>
-              </div>
+          <form onSubmit={submit} className="space-y-5">
+            <fieldset
+              disabled={submitting || (mode === 'existing' && !selectedId)}
+              className="grid gap-4 sm:grid-cols-2"
+            >
+              <h2 className={headingClass}>
+                <User className="h-8 w-8 rounded-md bg-blue-50 p-1.5 text-blue-700" />
+                Patient Identity & Demographics
+              </h2>
 
-              {/* Field 3: GENDER */}
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-2 md:gap-6 items-start">
-                <label 
-                  htmlFor="patient-gender"
-                  className="md:col-span-3 text-sm font-bold text-slate-800 uppercase tracking-wide pt-2.5 flex items-center gap-1"
-                >
-                  GENDER <span className="text-rose-500">*</span>
+              <label className="sm:col-span-2">
+                <span className="block text-sm font-medium text-slate-700 mb-1">Clinic name</span>
+                <input
+                  className={`${fieldClass} bg-slate-100 text-slate-600 cursor-not-allowed hover:border-slate-300`}
+                  required
+                  readOnly
+                  aria-readonly="true"
+                  tabIndex={-1}
+                  maxLength={120}
+                  value={clinicName}
+                />
+              </label>
+
+              {/* Patient Name */}
+              <div className="sm:col-span-2">
+                <label htmlFor="patient-name" className="block text-sm font-medium text-slate-700 mb-1">
+                  Patient name <span className="text-rose-500">*</span>
                 </label>
-                <div className="md:col-span-6">
-                  <div className="relative">
+                <div className="flex gap-2">
+                  <div className="flex-none">
                     <select
-                      id="patient-gender"
-                      value={formData.gender}
-                      onChange={(e) => handleInputChange('gender', e.target.value as PatientRegistrationData['gender'])}
-                      className={`w-full px-4 py-2.5 rounded-lg border text-sm text-slate-900 bg-white transition-all focus:outline-none focus:ring-2 appearance-none cursor-pointer ${
-                        touchState.gender && errors.gender
-                          ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-200 bg-rose-50/20'
-                          : 'border-slate-300 hover:border-slate-400 focus:border-blue-600 focus:ring-blue-100'
-                      }`}
+                      className={fieldClass}
+                      aria-label="Patient title"
+                      value={fields.title}
+                      onChange={(event) =>
+                        setFields((previous) => ({ ...previous, title: event.target.value as PatientTitle | '' }))
+                      }
                     >
-                      <option value="" disabled>-- Select Gender --</option>
-                      <option value="1. Male">1. Male</option>
-                      <option value="2. Female">2. Female</option>
+                      <option value="">Title</option>
+                      {patientTitles.map((title) => (
+                        <option key={title} value={title}>
+                          {title}
+                        </option>
+                      ))}
                     </select>
-                    {/* Custom Dropdown Chevron */}
-                    <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3.5 text-slate-500">
-                      <svg className="h-4 w-4 fill-current" viewBox="0 0 20 20">
-                        <path d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" />
-                      </svg>
+                  </div>
+                  <input
+                    id="patient-name"
+                    className={`${fieldClass} min-w-0`}
+                    type="text"
+                    autoComplete="name"
+                    required
+                    minLength={2}
+                    maxLength={100}
+                    placeholder="e.g. A. B. Kumar"
+                    value={fields.name}
+                    onChange={(event) => setFields((previous) => ({ ...previous, name: event.target.value }))}
+                  />
+                </div>
+              </div>
+
+              {/* Telephone Number: strictly 10 digits */}
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">
+                  Telephone number <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  className={`${fieldClass} ${
+                    fieldErrors.phone || existingPhoneMatch
+                      ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-100'
+                      : ''
+                  }`}
+                  type="tel"
+                  required
+                  maxLength={10}
+                  autoComplete="tel"
+                  placeholder="10-digit mobile number"
+                  value={fields.phone}
+                  onChange={(event) => handlePhoneChange(event.target.value)}
+                  onBlur={handlePhoneBlur}
+                />
+                {fieldErrors.phone && (
+                  <p className="text-xs text-rose-600 mt-1 font-medium">{fieldErrors.phone}</p>
+                )}
+                {checkingPhone && (
+                  <p className="text-xs text-slate-500 mt-1">Checking mobile number…</p>
+                )}
+              </div>
+
+              {/* Gender */}
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">
+                  Gender <span className="text-rose-500">*</span>
+                </label>
+                <select
+                  className={fieldClass}
+                  required
+                  value={fields.gender}
+                  onChange={(event) => setFields((previous) => ({ ...previous, gender: event.target.value }))}
+                >
+                  <option value="">Select gender</option>
+                  {genders.map((gender) => (
+                    <option key={gender} value={gender}>
+                      {gender}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Existing Mobile Number Alert Prompt in New Patient mode */}
+              {mode === 'new' && existingPhoneMatch && !linkedUser && (
+                <div
+                  role="alert"
+                  className="sm:col-span-2 rounded-xl border border-amber-300 bg-amber-50 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                  <div className="flex items-start gap-3">
+                    <AlertCircle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
+                    <div className="text-sm">
+                      <p className="font-bold text-amber-950">This mobile number is already registered.</p>
+                      <p className="text-xs text-amber-800 mt-0.5">
+                        Existing patient: <strong>{existingPhoneMatch.user.name}</strong> · Age:{' '}
+                        <strong>{existingPhoneMatch.user.age}</strong> · Patient ID:{' '}
+                        <span className="font-mono font-semibold">{existingPhoneMatch.user.patientId}</span>
+                      </p>
                     </div>
                   </div>
-                  {touchState.gender && errors.gender && (
-                    <p className="mt-1.5 text-xs text-rose-600 flex items-center gap-1">
-                      <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                      <span>{errors.gender}</span>
-                    </p>
-                  )}
-                </div>
-                <div className="md:col-span-3 text-xs text-slate-500 pt-2.5 italic">
-                  drop box 1.Male 2. Female
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* SECTION 2: Body Vitals & Measurements */}
-          <div>
-            <div className="flex items-center gap-2 pb-3 mb-6 border-b border-slate-200">
-              <div className="p-1.5 rounded-md bg-sky-50 text-sky-700">
-                <Ruler className="h-5 w-5" />
-              </div>
-              <h3 className="text-base font-bold text-slate-900 uppercase tracking-wide">
-                2. Body Measurements
-              </h3>
-            </div>
-
-            <div className="space-y-6">
-              {/* Field 4: HEIGHT */}
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-2 md:gap-6 items-start">
-                <label 
-                  htmlFor="patient-height"
-                  className="md:col-span-3 text-sm font-bold text-slate-800 uppercase tracking-wide pt-2.5 flex items-center gap-1"
-                >
-                  HEIGHT <span className="text-rose-500">*</span>
-                </label>
-                <div className="md:col-span-6">
-                  <div className="relative flex rounded-lg shadow-2xs">
-                    <input
-                      id="patient-height"
-                      type="text"
-                      inputMode="numeric"
-                      value={formData.height}
-                      onChange={(e) => handleInputChange('height', e.target.value)}
-                      placeholder="e.g. 172"
-                      className={`w-full px-4 py-2.5 rounded-l-lg border text-sm text-slate-900 bg-white placeholder-slate-400 transition-all focus:outline-none focus:ring-2 ${
-                        touchState.height && errors.height
-                          ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-200 bg-rose-50/20'
-                          : 'border-slate-300 hover:border-slate-400 focus:border-blue-600 focus:ring-blue-100'
-                      }`}
-                    />
-                    <span className="inline-flex items-center px-4 rounded-r-lg border border-l-0 border-slate-300 bg-slate-100 text-slate-700 text-xs font-semibold select-none">
-                      cm
-                    </span>
-                  </div>
-                  {touchState.height && errors.height && (
-                    <p className="mt-1.5 text-xs text-rose-600 flex items-center gap-1">
-                      <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                      <span>{errors.height}</span>
-                    </p>
-                  )}
-                </div>
-                <div className="md:col-span-3 text-xs text-slate-500 pt-2.5 italic">
-                  in cm. No decimals.
-                </div>
-              </div>
-
-              {/* Field 5: WEIGHT */}
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-2 md:gap-6 items-start">
-                <label 
-                  htmlFor="patient-weight"
-                  className="md:col-span-3 text-sm font-bold text-slate-800 uppercase tracking-wide pt-2.5 flex items-center gap-1"
-                >
-                  WEIGHT <span className="text-rose-500">*</span>
-                </label>
-                <div className="md:col-span-6">
-                  <div className="relative flex rounded-lg shadow-2xs">
-                    <input
-                      id="patient-weight"
-                      type="text"
-                      inputMode="numeric"
-                      value={formData.weight}
-                      onChange={(e) => handleInputChange('weight', e.target.value)}
-                      placeholder="e.g. 68"
-                      className={`w-full px-4 py-2.5 rounded-l-lg border text-sm text-slate-900 bg-white placeholder-slate-400 transition-all focus:outline-none focus:ring-2 ${
-                        touchState.weight && errors.weight
-                          ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-200 bg-rose-50/20'
-                          : 'border-slate-300 hover:border-slate-400 focus:border-blue-600 focus:ring-blue-100'
-                      }`}
-                    />
-                    <span className="inline-flex items-center px-4 rounded-r-lg border border-l-0 border-slate-300 bg-slate-100 text-slate-700 text-xs font-semibold select-none">
-                      Kg
-                    </span>
-                  </div>
-                  {touchState.weight && errors.weight && (
-                    <p className="mt-1.5 text-xs text-rose-600 flex items-center gap-1">
-                      <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                      <span>{errors.weight}</span>
-                    </p>
-                  )}
-                </div>
-                <div className="md:col-span-3 text-xs text-slate-500 pt-2.5 italic">
-                  in Kg. No decimals.
-                </div>
-              </div>
-
-              {/* Auto BMI Badge Preview (if both entered) */}
-              {bmiData && (
-                <div className="md:col-span-12 md:ml-36 p-3 rounded-xl border bg-slate-50 flex items-center gap-4 text-xs">
-                  <div className="flex items-center gap-1.5 font-semibold text-slate-700">
-                    <WeightIcon className="h-4 w-4 text-sky-600" />
-                    <span>Calculated BMI:</span>
-                    <span className="font-mono text-sm text-slate-900">{bmiData.bmiVal} kg/m²</span>
-                  </div>
-                  <span className={`px-2.5 py-0.5 rounded-full border text-xs font-semibold ${bmiData.colorClass}`}>
-                    {bmiData.category}
-                  </span>
+                  <button
+                    type="button"
+                    onClick={handleUseExistingProfile}
+                    className="shrink-0 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold text-white bg-blue-700 hover:bg-blue-800 shadow-xs transition-colors cursor-pointer"
+                  >
+                    <UserCheck className="h-4 w-4" />
+                    <span>Use Existing Patient Profile</span>
+                  </button>
                 </div>
               )}
-            </div>
-          </div>
 
-          {/* SECTION 3: Blood Pressure Vitals */}
-          <div>
-            <div className="flex items-center gap-2 pb-3 mb-6 border-b border-slate-200">
-              <div className="p-1.5 rounded-md bg-rose-50 text-rose-700">
-                <HeartPulse className="h-5 w-5" />
-              </div>
-              <h3 className="text-base font-bold text-slate-900 uppercase tracking-wide">
-                3. Blood Pressure Vitals
-              </h3>
-            </div>
-
-            <div className="space-y-6">
-              {/* Field 6: SYSTOLIC BLOOD PRESSURE */}
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-2 md:gap-6 items-start">
-                <label 
-                  htmlFor="systolic-bp"
-                  className="md:col-span-3 text-sm font-bold text-slate-800 uppercase tracking-wide pt-2.5 flex items-center gap-1"
-                >
-                  SYSTOLIC BLOOD PRESSURE <span className="text-rose-500">*</span>
+              {/* Age (years): 0 to 120 */}
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">
+                  Age (years) <span className="text-rose-500">*</span>
                 </label>
-                <div className="md:col-span-6">
-                  <div className="relative flex rounded-lg shadow-2xs">
-                    <input
-                      id="systolic-bp"
-                      type="text"
-                      inputMode="numeric"
-                      value={formData.systolicBP}
-                      onChange={(e) => handleInputChange('systolicBP', e.target.value)}
-                      placeholder="e.g. 120"
-                      className={`w-full px-4 py-2.5 rounded-l-lg border text-sm text-slate-900 bg-white placeholder-slate-400 transition-all focus:outline-none focus:ring-2 ${
-                        touchState.systolicBP && errors.systolicBP
-                          ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-200 bg-rose-50/20'
-                          : 'border-slate-300 hover:border-slate-400 focus:border-blue-600 focus:ring-blue-100'
-                      }`}
-                    />
-                    <span className="inline-flex items-center px-4 rounded-r-lg border border-l-0 border-slate-300 bg-slate-100 text-slate-700 text-xs font-semibold select-none">
-                      mmHg
-                    </span>
-                  </div>
-                  {touchState.systolicBP && errors.systolicBP && (
-                    <p className="mt-1.5 text-xs text-rose-600 flex items-center gap-1">
-                      <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                      <span>{errors.systolicBP}</span>
-                    </p>
-                  )}
-                </div>
-                <div className="md:col-span-3 text-xs text-slate-500 pt-2.5 italic">
-                  Normal upper reading: 90 - 120 mmHg
-                </div>
+                <input
+                  className={`${fieldClass} ${
+                    fieldErrors.age ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-100' : ''
+                  }`}
+                  type="text"
+                  inputMode="numeric"
+                  required
+                  placeholder="0 – 120"
+                  value={fields.age}
+                  onChange={(event) => handleAgeChange(event.target.value)}
+                />
+                {fieldErrors.age && (
+                  <p className="text-xs text-rose-600 mt-1 font-medium">{fieldErrors.age}</p>
+                )}
               </div>
 
-              {/* Field 7: DIASTOLIC BLOOD PRESSURE */}
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-2 md:gap-6 items-start">
-                <label 
-                  htmlFor="diastolic-bp"
-                  className="md:col-span-3 text-sm font-bold text-slate-800 uppercase tracking-wide pt-2.5 flex items-center gap-1"
-                >
-                  DIASTOLIC BLOOD PRESSURE <span className="text-rose-500">*</span>
+              {/* Age (months): 0 to 11 (if >= 12, auto-calculated into age field + remaining months) */}
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">
+                  Age (months)
                 </label>
-                <div className="md:col-span-6">
-                  <div className="relative flex rounded-lg shadow-2xs">
-                    <input
-                      id="diastolic-bp"
-                      type="text"
-                      inputMode="numeric"
-                      value={formData.diastolicBP}
-                      onChange={(e) => handleInputChange('diastolicBP', e.target.value)}
-                      placeholder="e.g. 80"
-                      className={`w-full px-4 py-2.5 rounded-l-lg border text-sm text-slate-900 bg-white placeholder-slate-400 transition-all focus:outline-none focus:ring-2 ${
-                        touchState.diastolicBP && errors.diastolicBP
-                          ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-200 bg-rose-50/20'
-                          : 'border-slate-300 hover:border-slate-400 focus:border-blue-600 focus:ring-blue-100'
-                      }`}
-                    />
-                    <span className="inline-flex items-center px-4 rounded-r-lg border border-l-0 border-slate-300 bg-slate-100 text-slate-700 text-xs font-semibold select-none">
-                      mmHg
-                    </span>
-                  </div>
-                  {touchState.diastolicBP && errors.diastolicBP && (
-                    <p className="mt-1.5 text-xs text-rose-600 flex items-center gap-1">
-                      <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                      <span>{errors.diastolicBP}</span>
-                    </p>
-                  )}
-                </div>
-                <div className="md:col-span-3 text-xs text-slate-500 pt-2.5 italic">
-                  Normal lower reading: 60 - 80 mmHg
-                </div>
+                <input
+                  className={`${fieldClass} ${
+                    fieldErrors.ageMonths ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-100' : ''
+                  }`}
+                  type="text"
+                  inputMode="numeric"
+                  placeholder="0 – 11"
+                  value={fields.ageMonths}
+                  onChange={(event) => handleAgeMonthsChange(event.target.value)}
+                  onBlur={handleAgeMonthsBlur}
+                />
+                {fieldErrors.ageMonths && (
+                  <p className="text-xs text-rose-600 mt-1 font-medium">{fieldErrors.ageMonths}</p>
+                )}
               </div>
 
-              {/* Auto BP Category Indicator */}
-              {bpCategory && (
-                <div className="md:col-span-12 md:ml-36 p-3 rounded-xl border bg-slate-50 flex items-center gap-3 text-xs">
-                  <span className="font-semibold text-slate-700">BP Clinical Classification:</span>
-                  <span className={`px-2.5 py-0.5 rounded-full border text-xs font-semibold ${bpCategory.color}`}>
-                    {bpCategory.label}
-                  </span>
-                </div>
+              {/* Body Measurements Section */}
+              <h2 className={headingClass}>
+                <Ruler className="h-8 w-8 rounded-md bg-sky-50 p-1.5 text-sky-700" />
+                Body Measurements (optional)
+              </h2>
+
+              {/* Weight: 1 to 200 kg, decimals allowed, max 3 digits */}
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">
+                  Weight (kg)
+                </label>
+                <input
+                  className={`${fieldClass} ${
+                    fieldErrors.weight ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-100' : ''
+                  }`}
+                  type="text"
+                  inputMode="decimal"
+                  placeholder="1 – 200 (e.g. 68.5)"
+                  value={fields.weight}
+                  onChange={(event) => handleWeightChange(event.target.value)}
+                  onBlur={handleWeightBlur}
+                />
+                {fieldErrors.weight && (
+                  <p className="text-xs text-rose-600 mt-1 font-medium">{fieldErrors.weight}</p>
+                )}
+              </div>
+
+              {/* Height: 10 to 220 cm, NO decimals allowed, max 3 digits */}
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">
+                  Height (cm)
+                </label>
+                <input
+                  className={`${fieldClass} ${
+                    fieldErrors.height ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-100' : ''
+                  }`}
+                  type="text"
+                  inputMode="numeric"
+                  placeholder="10 – 220"
+                  value={fields.height}
+                  onChange={(event) => handleHeightChange(event.target.value)}
+                  onBlur={handleHeightBlur}
+                />
+                {fieldErrors.height && (
+                  <p className="text-xs text-rose-600 mt-1 font-medium">{fieldErrors.height}</p>
+                )}
+              </div>
+
+              {bmi && (
+                <p className="text-sm font-semibold text-sky-800 bg-sky-50 p-2.5 rounded-lg border border-sky-200 sm:col-span-2">
+                  BMI (Body Mass Index): <span className="font-bold">{bmi}</span> kg/m²
+                </p>
               )}
-            </div>
-          </div>
 
-          {/* SECTION 4: Registration Timestamps (Auto Generated) */}
-          <div>
-            <div className="flex items-center gap-2 pb-3 mb-6 border-b border-slate-200">
-              <div className="p-1.5 rounded-md bg-teal-50 text-teal-700">
-                <Calendar className="h-5 w-5" />
-              </div>
-              <h3 className="text-base font-bold text-slate-900 uppercase tracking-wide">
-                4. Registration Timestamp (System Generated)
-              </h3>
-            </div>
+              {/* Blood Pressure Section */}
+              <h2 className={headingClass}>
+                <HeartPulse className="h-8 w-8 rounded-md bg-rose-50 p-1.5 text-rose-700" />
+                Blood Pressure (optional)
+              </h2>
 
-            <div className="space-y-6">
-              {/* Field 8: DATE OF REGISTRATION */}
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-2 md:gap-6 items-start">
-                <label 
-                  htmlFor="reg-date"
-                  className="md:col-span-3 text-sm font-bold text-slate-800 uppercase tracking-wide pt-2.5"
-                >
-                  DATE OF REGISTRATION
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">
+                  Systolic blood pressure (mmHg)
                 </label>
-                <div className="md:col-span-6">
-                  <div className="relative">
-                    <input
-                      id="reg-date"
-                      type="text"
-                      readOnly
-                      value={formData.registrationDate}
-                      className="w-full px-4 py-2.5 rounded-lg border border-slate-200 text-sm font-mono font-medium text-slate-700 bg-slate-100 select-all cursor-not-allowed"
-                    />
-                    <div className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none text-slate-400">
-                      <Calendar className="h-4 w-4" />
-                    </div>
-                  </div>
-                </div>
-                <div className="md:col-span-3 pt-2">
-                  <span className="inline-flex items-center px-2.5 py-1 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                    AUTO GENERATED
-                  </span>
-                </div>
+                <input
+                  className={`${fieldClass} ${
+                    fieldErrors.systolic ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-100' : ''
+                  }`}
+                  type="text"
+                  inputMode="numeric"
+                  placeholder="60 – 260"
+                  value={fields.systolic}
+                  onChange={(event) => handleSystolicChange(event.target.value)}
+                  onBlur={handleSystolicBlur}
+                />
+                {fieldErrors.systolic && (
+                  <p className="text-xs text-rose-600 mt-1 font-medium">{fieldErrors.systolic}</p>
+                )}
               </div>
 
-              {/* Field 9: TIME OF REGISTRATION */}
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-2 md:gap-6 items-start">
-                <label 
-                  htmlFor="reg-time"
-                  className="md:col-span-3 text-sm font-bold text-slate-800 uppercase tracking-wide pt-2.5"
-                >
-                  TIME OF REGISTRATION
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">
+                  Diastolic blood pressure (mmHg)
                 </label>
-                <div className="md:col-span-6">
-                  <div className="relative">
-                    <input
-                      id="reg-time"
-                      type="text"
-                      readOnly
-                      value={formData.registrationTime}
-                      className="w-full px-4 py-2.5 rounded-lg border border-slate-200 text-sm font-mono font-medium text-slate-700 bg-slate-100 select-all cursor-not-allowed"
-                    />
-                    <div className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none text-slate-400">
-                      <Clock className="h-4 w-4" />
-                    </div>
-                  </div>
-                </div>
-                <div className="md:col-span-3 pt-2">
-                  <span className="inline-flex items-center px-2.5 py-1 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                    AUTO GENERATED
-                  </span>
-                </div>
+                <input
+                  className={`${fieldClass} ${
+                    fieldErrors.diastolic ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-100' : ''
+                  }`}
+                  type="text"
+                  inputMode="numeric"
+                  placeholder="40 – 160"
+                  value={fields.diastolic}
+                  onChange={(event) => handleDiastolicChange(event.target.value)}
+                  onBlur={handleDiastolicBlur}
+                />
+                {fieldErrors.diastolic && (
+                  <p className="text-xs text-rose-600 mt-1 font-medium">{fieldErrors.diastolic}</p>
+                )}
               </div>
-            </div>
-          </div>
-
-          {/* Form Action Buttons */}
-          <div className="pt-6 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div className="flex items-center gap-3 w-full sm:w-auto">
-              <button
-                type="button"
-                onClick={onBack}
-                disabled={isSubmitting}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl border border-slate-300 text-sm font-semibold text-slate-700 bg-white hover:bg-slate-50 transition-colors cursor-pointer"
-              >
-                <ArrowLeft className="h-4 w-4" />
-                <span>Back</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleReset}
-                disabled={isSubmitting}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-slate-200 text-sm font-medium text-slate-600 bg-slate-50 hover:bg-slate-100 transition-colors cursor-pointer"
-                title="Clear all fields"
-              >
-                <RotateCcw className="h-4 w-4" />
-                <span>Reset</span>
-              </button>
-            </div>
+            </fieldset>
 
             <button
-              type="submit"
-              disabled={isSubmitting}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-8 py-3.5 rounded-xl bg-gradient-to-r from-blue-700 to-sky-600 hover:from-blue-800 hover:to-sky-700 text-white text-sm font-bold shadow-md shadow-blue-600/25 hover:shadow-lg hover:shadow-blue-600/35 active:scale-[0.99] transition-all cursor-pointer disabled:opacity-70 disabled:cursor-not-allowed"
+              className={buttonClass}
+              disabled={submitting || (mode === 'existing' && !selectedId)}
             >
-              {isSubmitting ? (
-                <>
-                  <div className="h-4 w-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                  <span>Submitting Patient Registration...</span>
-                </>
-              ) : (
-                <>
-                  <CheckCircle className="h-4 w-4" />
-                  <span>Submit Registration</span>
-                </>
-              )}
+              {submitting
+                ? 'Saving…'
+                : mode === 'existing' || linkedUser
+                  ? 'Save consultation'
+                  : 'Save registration'}
             </button>
-          </div>
-
-          {/* Clinical Notice footer */}
-          <div className="p-3.5 rounded-xl bg-sky-50/60 border border-sky-100 flex items-start gap-2.5 text-xs text-sky-800">
-            <Info className="h-4 w-4 text-sky-600 shrink-0 mt-0.5" />
-            <span>
-              All registration data is securely recorded for <strong>Varma Nursing Home OPD</strong> consultations.
-              Accurate height, weight, and blood pressure readings are vital for clinical dosage and diagnosis.
-            </span>
-          </div>
-        </form>
-      </div>
+          </form>
+        </div>
+      </section>
     </div>
   );
-};
-
+}
