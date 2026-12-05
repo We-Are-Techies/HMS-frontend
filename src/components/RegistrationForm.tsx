@@ -217,14 +217,7 @@ export function RegistrationForm({ mode, clinicName, onBack, onSubmitSuccess }: 
       setExistingPhoneMatch(null);
     }
 
-    if (digits.length > 0 && digits.length < 10) {
-      setFieldErrors((previous) => ({
-        ...previous,
-        phone: `Telephone number must be exactly 10 digits (${digits.length}/10)`,
-      }));
-    } else {
-      setFieldErrors((previous) => ({ ...previous, phone: undefined }));
-    }
+    setFieldErrors((previous) => ({ ...previous, phone: undefined }));
 
     if (mode === 'new' && digits.length === 10) {
       void runPhoneExistsCheck(digits);
@@ -232,10 +225,13 @@ export function RegistrationForm({ mode, clinicName, onBack, onSubmitSuccess }: 
   };
 
   const handlePhoneBlur = () => {
-    if (fields.phone && fields.phone.length !== 10) {
+    if (fields.phone && fields.phone.length < 10) {
       setFieldErrors((previous) => ({ ...previous, phone: 'Telephone number must be exactly 10 digits' }));
-    } else if (mode === 'new' && fields.phone.length === 10 && !linkedUser && !existingPhoneMatch) {
-      void runPhoneExistsCheck(fields.phone);
+    } else {
+      setFieldErrors((previous) => ({ ...previous, phone: undefined }));
+      if (mode === 'new' && fields.phone.length === 10 && !linkedUser && !existingPhoneMatch) {
+        void runPhoneExistsCheck(fields.phone);
+      }
     }
   };
 
@@ -580,13 +576,6 @@ export function RegistrationForm({ mode, clinicName, onBack, onSubmitSuccess }: 
       setSubmitting(false);
     }
   };
-
-  const heightInMetres = Number(fields.height) / 100;
-  const weightInKg = Number(fields.weight);
-  const bmi =
-    heightInMetres >= 0.1 && heightInMetres <= 2.2 && weightInKg >= 1 && weightInKg <= 200
-      ? (weightInKg / (heightInMetres * heightInMetres)).toFixed(1)
-      : undefined;
 
   return (
     <div lang="en" className="py-8 sm:py-12 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto">
@@ -969,12 +958,6 @@ export function RegistrationForm({ mode, clinicName, onBack, onSubmitSuccess }: 
                   <p className="text-xs text-rose-600 mt-1 font-medium">{fieldErrors.height}</p>
                 )}
               </div>
-
-              {bmi && (
-                <p className="text-sm font-semibold text-sky-800 bg-sky-50 p-2.5 rounded-lg border border-sky-200 sm:col-span-2">
-                  BMI (Body Mass Index): <span className="font-bold">{bmi}</span> kg/m²
-                </p>
-              )}
 
               {/* Blood Pressure Section */}
               <h2 className={headingClass}>
