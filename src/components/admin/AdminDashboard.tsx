@@ -599,9 +599,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   Patient Registrations Management
                 </h3>
               </div>
-              <p className="text-xs text-slate-500">
-                Displaying all registered patients with clinical vitals from MongoDB
-              </p>
             </div>
 
             {/* Controls Bar: Search (Left), Date Picker (Center), Export & Clear (Right) */}

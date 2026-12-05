@@ -1,7 +1,6 @@
 import React from 'react';
 import { 
   X, 
-  Printer, 
   User, 
   Heart, 
   Activity, 
@@ -34,10 +33,6 @@ export const PatientDetailModal: React.FC<PatientDetailModalProps> = ({
     navigator.clipboard.writeText(String(patient.patientId ?? patient._id));
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
-  };
-
-  const handlePrint = () => {
-    window.print();
   };
 
   // Calculate BMI
@@ -192,15 +187,7 @@ export const PatientDetailModal: React.FC<PatientDetailModalProps> = ({
         </div>
 
         {/* Modal Footer Actions */}
-        <div className="bg-slate-50 px-6 py-4 border-t border-slate-200 flex items-center justify-between">
-          <button
-            type="button"
-            onClick={handlePrint}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 hover:text-blue-700 transition-colors shadow-xs cursor-pointer"
-          >
-            <Printer className="h-4 w-4" />
-            <span>Print Intake Record</span>
-          </button>
+        <div className="bg-slate-50 px-6 py-4 border-t border-slate-200 flex items-center justify-end">
           <button
             type="button"
             onClick={onClose}
