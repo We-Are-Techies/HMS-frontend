@@ -7,8 +7,7 @@ import {
   EyeOff, 
   Loader2, 
   AlertCircle, 
-  ArrowLeft,
-  KeyRound
+  ArrowLeft
 } from 'lucide-react';
 import { adminService } from '../../api/admin.service';
 import type { AdminUser } from '../../types/admin';
@@ -29,12 +28,6 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-
-  const handleFillDemoCredentials = () => {
-    setEmail('admin@varmanursinghome.com');
-    setPassword('Admin@Varma2026');
-    setErrorMessage(null);
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -123,7 +116,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="admin@varmanursinghome.com"
+                placeholder="sample@gmail.com"
                 disabled={isLoading}
                 autoComplete="email"
                 className="w-full pl-10 pr-3.5 py-3 rounded-xl border border-slate-300 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-blue-600 focus:border-blue-600 transition-all bg-white disabled:bg-slate-50 disabled:cursor-not-allowed"
@@ -179,19 +172,6 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({
             )}
           </button>
         </form>
-
-        {/* Demo Credentials Quick-Fill helper */}
-        <div className="mt-8 pt-6 border-t border-slate-100 text-center">
-          <p className="text-[11px] text-slate-400 mb-2">Default Hospital Admin Credentials</p>
-          <button
-            type="button"
-            onClick={handleFillDemoCredentials}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-50 text-blue-700 hover:bg-sky-100 transition-colors cursor-pointer border border-sky-200"
-          >
-            <KeyRound className="h-3.5 w-3.5 text-blue-600" />
-            <span>Auto-fill Admin Credentials</span>
-          </button>
-        </div>
       </div>
     </div>
   );

@@ -1,4 +1,4 @@
-import { CheckCircle2, Home, Printer, UserPlus } from 'lucide-react';
+import { CheckCircle2, Home, UserPlus } from 'lucide-react';
 import { formatPatientName, genders } from '../types/registration';
 import type { BackendPatientRegistrationResponse } from '../types/registration';
 
@@ -56,14 +56,11 @@ export function SuccessModal({ record, isConsultation, onRegisterAnother, onGoHo
               </div>
             ))}
           </dl>
-          <div className="pt-4 border-t border-slate-200 flex flex-wrap items-center gap-3 print:hidden">
-            <button type="button" onClick={onGoHome} className="mr-auto inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold text-slate-700 bg-white hover:bg-slate-50">
+          <div className="pt-4 border-t border-slate-200 flex flex-wrap items-center gap-3">
+            <button type="button" onClick={onGoHome} className="mr-auto inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold text-slate-700 bg-white hover:bg-slate-50 cursor-pointer">
               <Home className="h-4 w-4" />{t('Home', 'முகப்பு')}
             </button>
-            <button type="button" onClick={() => window.print()} className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-blue-200 text-sm font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100">
-              <Printer className="h-4 w-4" />{t('Print slip', 'சீட்டை அச்சிடு')}
-            </button>
-            <button type="button" onClick={onRegisterAnother} className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-semibold shadow-md shadow-blue-600/20">
+            <button type="button" onClick={onRegisterAnother} className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-semibold shadow-md shadow-blue-600/20 cursor-pointer">
               <UserPlus className="h-4 w-4" />{t('Register another', 'மற்றொரு பதிவு')}
             </button>
           </div>

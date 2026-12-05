@@ -524,9 +524,9 @@ export function RegistrationForm({ mode, clinicName, onBack, onSubmitSuccess }: 
       }
     }
 
-    // Clinic name & patient name
-    if (clinicName.trim() === '' || fields.name.trim().length < 2) {
-      setError('Please provide a valid clinic name and patient name (at least 2 characters).');
+    // Patient name
+    if (fields.name.trim().length < 2) {
+      setError('Please provide a valid patient name (at least 2 characters).');
       return;
     }
 
@@ -537,7 +537,7 @@ export function RegistrationForm({ mode, clinicName, onBack, onSubmitSuccess }: 
 
       const record = await patientRegistrationService.createRegistration(
         {
-          clinicName: clinicName.trim(),
+          clinicName: clinicName.trim() || 'Varma Nursing Home',
           language: 'en',
           userId: targetUserId,
           useExistingUser: Boolean(linkedUser),
@@ -741,19 +741,6 @@ export function RegistrationForm({ mode, clinicName, onBack, onSubmitSuccess }: 
                 <User className="h-8 w-8 rounded-md bg-blue-50 p-1.5 text-blue-700" />
                 Patient Identity & Demographics
               </h2>
-
-              <label className="sm:col-span-2">
-                <span className="block text-sm font-medium text-slate-700 mb-1">Clinic name</span>
-                <input
-                  className={`${fieldClass} bg-slate-100 text-slate-600 cursor-not-allowed hover:border-slate-300`}
-                  required
-                  readOnly
-                  aria-readonly="true"
-                  tabIndex={-1}
-                  maxLength={120}
-                  value={clinicName}
-                />
-              </label>
 
               {/* Patient Name */}
               <div className="sm:col-span-2">
