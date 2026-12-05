@@ -542,10 +542,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         {/* KPI Stats Overview Cards */}
         <div>
           <div className="flex items-center justify-between mb-4">
-            <div>
-              <h2 className="text-xl font-bold text-slate-900 tracking-tight">Clinical Overview</h2>
-              <p className="text-xs text-slate-500">Live operational metrics from MongoDB</p>
-            </div>
+            <h2 className="text-xl font-bold text-slate-900 tracking-tight">Clinical Overview</h2>
             <button
               type="button"
               onClick={handleRefresh}
