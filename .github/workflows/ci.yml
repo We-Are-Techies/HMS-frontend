@@ -58,3 +58,12 @@ jobs:
           digest=$(aws ecr describe-images --repository-name "$ECR_REPOSITORY" --image-ids imageTag="$GITHUB_SHA" --query 'imageDetails[0].imageDigest' --output text)
           [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
           printf 'Image: `%s@%s`\n' "$image" "$digest" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Trigger backend deployment
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ secrets.HMS_BACKEND_DISPATCH_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh api --method POST "repos/$GITHUB_REPOSITORY_OWNER/HMS-backend/dispatches" \
+            -f event_type=hms-frontend-published
