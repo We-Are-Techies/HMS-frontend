@@ -21,6 +21,7 @@ import { adminService } from '../../api/admin.service';
 import { PatientDetailModal } from './PatientDetailModal';
 import { AdminSettingsModal } from './AdminSettingsModal';
 import type { ToastNotification } from '../ToastContainer';
+import { playNotificationSound, unlockNotificationAudio } from '../../utils/notificationSound';
 import type { AdminUser, DashboardStats } from '../../types/admin';
 import type { BackendPatientRegistrationResponse } from '../../types/registration';
 import { formatPatientName } from '../../types/registration';
@@ -110,17 +111,25 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   useEffect(() => {
     let isMounted = true;
 
+    const handleUnlockAudio = () => {
+      unlockNotificationAudio();
+    };
+    window.addEventListener('pointerdown', handleUnlockAudio, { once: true, passive: true });
+    window.addEventListener('keydown', handleUnlockAudio, { once: true, passive: true });
+
     const handleLiveRegistration = (payload: LiveRegistrationEvent) => {
       if (!isMounted || !payload || !payload.id) return;
       if (seenEventIdsRef.current.has(payload.id)) return;
       seenEventIdsRef.current.add(payload.id);
 
       const fullName = [payload.title, payload.name].filter(Boolean).join(' ');
+      playNotificationSound();
       onNotifyRef.current?.({
         title: payload.isConsultation ? 'New Consultation Recorded' : 'New Patient Registered',
         message: `${fullName} (ID: ${payload.patientId})`,
         timestamp: `${payload.date} · ${payload.time}`,
         variant: 'info',
+        durationMs: 10_000,
       });
 
       // Silently refresh KPIs and table
@@ -180,6 +189,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
     return () => {
       isMounted = false;
+      window.removeEventListener('pointerdown', handleUnlockAudio);
+      window.removeEventListener('keydown', handleUnlockAudio);
       eventSource.close();
       channel?.close();
     };
