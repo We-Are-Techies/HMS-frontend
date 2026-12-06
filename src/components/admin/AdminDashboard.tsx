@@ -27,7 +27,7 @@ import { formatPatientName } from '../../types/registration';
 
 interface LiveRegistrationEvent {
   id: string;
-  patientId: number | string;
+  patientId: string;
   name: string;
   title?: string;
   phone?: string;
@@ -317,14 +317,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         .map((p, index) => {
           const sys = p.bloodPressureVitals?.systolic;
           const dia = p.bloodPressureVitals?.diastolic;
-          let bpReading = '—';
-          let bpStatus = 'Not Recorded';
-          if (sys != null && dia != null) {
-            bpReading = `${sys}/${dia} mmHg`;
-            if (sys < 120 && dia < 80) bpStatus = 'Normal';
-            else if (sys >= 130 || dia >= 80) bpStatus = 'High / Elevated';
-            else bpStatus = 'Elevated';
-          }
 
           const heightCm = p.bodyMeasurements?.height;
           const weightKg = p.bodyMeasurements?.weight;
@@ -361,8 +353,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       <Cell><Data ss:Type="String">${bmi}</Data></Cell>
       <Cell><Data ss:Type="String">${sys != null ? sys : '—'}</Data></Cell>
       <Cell><Data ss:Type="String">${dia != null ? dia : '—'}</Data></Cell>
-      <Cell><Data ss:Type="String">${escapeXml(bpReading)}</Data></Cell>
-      <Cell><Data ss:Type="String">${escapeXml(bpStatus)}</Data></Cell>
     </Row>`;
         })
         .join('');
@@ -412,8 +402,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
    <Column ss:Width="65"/>
    <Column ss:Width="85"/>
    <Column ss:Width="85"/>
-   <Column ss:Width="110"/>
-   <Column ss:Width="110"/>
    <Row ss:Height="26">
     <Cell ss:StyleID="sHeader"><Data ss:Type="String">S.No</Data></Cell>
     <Cell ss:StyleID="sHeader"><Data ss:Type="String">Patient ID</Data></Cell>
@@ -430,8 +418,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     <Cell ss:StyleID="sHeader"><Data ss:Type="String">BMI</Data></Cell>
     <Cell ss:StyleID="sHeader"><Data ss:Type="String">Systolic (mmHg)</Data></Cell>
     <Cell ss:StyleID="sHeader"><Data ss:Type="String">Diastolic (mmHg)</Data></Cell>
-    <Cell ss:StyleID="sHeader"><Data ss:Type="String">BP Reading</Data></Cell>
-    <Cell ss:StyleID="sHeader"><Data ss:Type="String">BP Status</Data></Cell>
    </Row>
    ${xmlRows}
   </Table>

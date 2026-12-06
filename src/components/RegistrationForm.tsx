@@ -1,24 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
-import type { FormEvent } from 'react';
+import type { ChangeEvent, FormEvent } from 'react';
 import {
   Activity,
-  AlertCircle,
   ArrowLeft,
   CheckCircle2,
   HeartPulse,
+  Phone,
   Ruler,
   Search,
   ShieldCheck,
   User,
-  UserCheck,
 } from 'lucide-react';
+import { ExistingPatientModal } from './ExistingPatientModal';
 import { formatPatientName, genders, patientTitles } from '../types/registration';
 import type {
   BackendPatientRegistrationResponse,
   Gender,
   PatientMatch,
   PatientTitle,
-  UserSummary,
 } from '../types/registration';
 import { patientRegistrationService } from '../api/patientRegistration.service';
 
@@ -71,17 +70,16 @@ export function RegistrationForm({ mode, clinicName, onBack, onSubmitSuccess }: 
 
   // New Patient mode duplicate phone check state
   const [checkingPhone, setCheckingPhone] = useState(false);
-  const [existingPhoneMatch, setExistingPhoneMatch] = useState<{
-    user: UserSummary;
-    latestRegistration?: BackendPatientRegistrationResponse | null;
-  } | null>(null);
-  const [linkedUser, setLinkedUser] = useState<UserSummary | null>(null);
+  const [existingPhoneNumber, setExistingPhoneNumber] = useState<string | null>(null);
+  const [allowDuplicatePhone, setAllowDuplicatePhone] = useState(false);
+  const [showExistingPhonePopup, setShowExistingPhonePopup] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
   const searchController = useRef<AbortController | null>(null);
   const phoneCheckController = useRef<AbortController | null>(null);
+  const phoneInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     return () => {
@@ -106,7 +104,7 @@ export function RegistrationForm({ mode, clinicName, onBack, onSubmitSuccess }: 
     setSelectedId(String(patientId));
     setSelectedUserId(userId ?? '');
     setFields({
-      name: patientIdentity.name ?? '',
+      name: (patientIdentity.name ?? '').toUpperCase(),
       title: patientIdentity.title ?? '',
       phone: patientIdentity.phone ?? '',
       age: patientIdentity.age != null ? String(patientIdentity.age) : '',
@@ -148,7 +146,7 @@ export function RegistrationForm({ mode, clinicName, onBack, onSubmitSuccess }: 
 
   const runPhoneExistsCheck = async (digits: string) => {
     if (mode !== 'new' || digits.length !== 10) return;
-    if (linkedUser && linkedUser.phone === digits) return;
+    if (allowDuplicatePhone && existingPhoneNumber === digits) return;
 
     phoneCheckController.current?.abort();
     const request = new AbortController();
@@ -157,13 +155,12 @@ export function RegistrationForm({ mode, clinicName, onBack, onSubmitSuccess }: 
     try {
       const result = await patientRegistrationService.checkPhone(digits, request.signal);
       if (request.signal.aborted) return;
-      if (result.exists && result.user) {
-        setExistingPhoneMatch({
-          user: result.user,
-          latestRegistration: result.latestRegistration,
-        });
+      if (result.exists) {
+        setExistingPhoneNumber(result.user?.phone ?? digits);
+        setShowExistingPhonePopup(true);
       } else {
-        setExistingPhoneMatch(null);
+        setExistingPhoneNumber(null);
+        setShowExistingPhonePopup(false);
       }
     } catch {
       // Silently ignore aborted or transient check errors; backend submit also enforces uniqueness
@@ -172,37 +169,51 @@ export function RegistrationForm({ mode, clinicName, onBack, onSubmitSuccess }: 
     }
   };
 
-  const handleUseExistingProfile = () => {
-    if (!existingPhoneMatch) return;
-    const { user, latestRegistration } = existingPhoneMatch;
-    setLinkedUser(user);
-    setExistingPhoneMatch(null);
+  const handleUseSamePhoneForNewPatient = () => {
+    setAllowDuplicatePhone(true);
+    setShowExistingPhonePopup(false);
     setError('');
-
-    setFields((previous) => ({
-      ...previous,
-      name: user.name,
-      age: String(user.age),
-      phone: user.phone,
-      title: latestRegistration?.patientIdentity?.title ?? previous.title,
-      ageMonths:
-        latestRegistration?.patientIdentity?.ageMonths != null
-          ? String(latestRegistration.patientIdentity.ageMonths)
-          : previous.ageMonths,
-      gender: latestRegistration?.patientIdentity?.gender ?? previous.gender,
-    }));
-
-    setFieldErrors((previous) => ({
-      ...previous,
-      phone: undefined,
-      age: undefined,
-    }));
+    setFieldErrors((previous) => ({ ...previous, phone: undefined }));
   };
 
-  const handleUnlinkExistingProfile = () => {
-    setLinkedUser(null);
-    setExistingPhoneMatch(null);
+  const handleClearDuplicatePhone = () => {
+    setAllowDuplicatePhone(false);
+    setExistingPhoneNumber(null);
+    setShowExistingPhonePopup(false);
     setFields((previous) => ({ ...previous, phone: '' }));
+    requestAnimationFrame(() => {
+      phoneInputRef.current?.focus();
+    });
+  };
+
+  const updateUppercaseValue = (
+    event: ChangeEvent<HTMLInputElement>,
+    apply: (upper: string) => void,
+  ) => {
+    const input = event.target;
+    const upper = input.value.toUpperCase();
+    const start = input.selectionStart;
+    const end = input.selectionEnd;
+    apply(upper);
+    if (start !== null && end !== null) {
+      requestAnimationFrame(() => {
+        input.setSelectionRange(start, end);
+      });
+    }
+  };
+
+  const handleNameChange = (event: ChangeEvent<HTMLInputElement>) => {
+    updateUppercaseValue(event, (upper) => {
+      setFields((previous) => ({ ...previous, name: upper }));
+    });
+  };
+
+  const handleIdentifierChange = (event: ChangeEvent<HTMLInputElement>) => {
+    if (selectedId) clearPatient();
+    setError('');
+    updateUppercaseValue(event, (upper) => {
+      setIdentifier(upper);
+    });
   };
 
   // Phone input: strictly digits only, max 10 digits
@@ -210,11 +221,10 @@ export function RegistrationForm({ mode, clinicName, onBack, onSubmitSuccess }: 
     const digits = val.replace(/\D/g, '').slice(0, 10);
     setFields((previous) => ({ ...previous, phone: digits }));
 
-    if (linkedUser && linkedUser.phone !== digits) {
-      setLinkedUser(null);
-    }
-    if (existingPhoneMatch && existingPhoneMatch.user.phone !== digits) {
-      setExistingPhoneMatch(null);
+    if (existingPhoneNumber && existingPhoneNumber !== digits) {
+      setExistingPhoneNumber(null);
+      setAllowDuplicatePhone(false);
+      setShowExistingPhonePopup(false);
     }
 
     setFieldErrors((previous) => ({ ...previous, phone: undefined }));
@@ -229,7 +239,12 @@ export function RegistrationForm({ mode, clinicName, onBack, onSubmitSuccess }: 
       setFieldErrors((previous) => ({ ...previous, phone: 'Telephone number must be exactly 10 digits' }));
     } else {
       setFieldErrors((previous) => ({ ...previous, phone: undefined }));
-      if (mode === 'new' && fields.phone.length === 10 && !linkedUser && !existingPhoneMatch) {
+      if (
+        mode === 'new' &&
+        fields.phone.length === 10 &&
+        !allowDuplicatePhone &&
+        !existingPhoneNumber
+      ) {
         void runPhoneExistsCheck(fields.phone);
       }
     }
@@ -451,8 +466,8 @@ export function RegistrationForm({ mode, clinicName, onBack, onSubmitSuccess }: 
     }
     setError('');
 
-    if (mode === 'new' && existingPhoneMatch && !linkedUser) {
-      setError('This mobile number is already registered. Please select "Use Existing Patient Profile" or enter another number.');
+    if (mode === 'new' && existingPhoneNumber && !allowDuplicatePhone) {
+      setShowExistingPhonePopup(true);
       return;
     }
 
@@ -533,14 +548,14 @@ export function RegistrationForm({ mode, clinicName, onBack, onSubmitSuccess }: 
     setSubmitting(true);
     try {
       const targetPatientId = mode === 'existing' ? selectedId : undefined;
-      const targetUserId = mode === 'existing' ? selectedUserId || undefined : linkedUser?._id;
+      const targetUserId = mode === 'existing' ? selectedUserId || undefined : undefined;
 
       const record = await patientRegistrationService.createRegistration(
         {
           clinicName: clinicName.trim() || 'Varma Nursing Home',
           language: 'en',
           userId: targetUserId,
-          useExistingUser: Boolean(linkedUser),
+          allowDuplicatePhone: mode === 'new' && allowDuplicatePhone ? true : undefined,
           patientIdentity: {
             name: fields.name.trim(),
             phone: fields.phone.trim(),
@@ -560,14 +575,12 @@ export function RegistrationForm({ mode, clinicName, onBack, onSubmitSuccess }: 
         },
         targetPatientId,
       );
-      onSubmitSuccess(record, mode === 'existing' || Boolean(linkedUser));
+      onSubmitSuccess(record, mode === 'existing');
     } catch (failure: any) {
       const conflictData = failure?.response?.status === 409 ? failure.response.data : null;
-      if (conflictData?.code === 'MOBILE_ALREADY_REGISTERED' && conflictData?.existingUser) {
-        setExistingPhoneMatch({
-          user: conflictData.existingUser,
-          latestRegistration: conflictData.latestRegistration,
-        });
+      if (conflictData?.code === 'MOBILE_ALREADY_REGISTERED') {
+        setExistingPhoneNumber(conflictData.existingUser?.phone ?? fields.phone.trim());
+        setShowExistingPhonePopup(true);
         setError('');
       } else {
         setError(failure instanceof Error ? failure.message : 'Unable to save registration. Please try again.');
@@ -601,10 +614,7 @@ export function RegistrationForm({ mode, clinicName, onBack, onSubmitSuccess }: 
         <div className="bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 text-white p-5 sm:p-8 border-b border-blue-900">
           <div className="flex flex-col gap-3 sm:gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
-              <span className="text-[11px] sm:text-xs uppercase tracking-wider font-semibold text-sky-400 block break-words">
-                {clinicName || 'Varma Nursing Home'} · Clinic OPD Intake
-              </span>
-              <h1 className="text-xl sm:text-2xl lg:text-3xl font-extrabold tracking-tight mt-1">
+              <h1 className="text-xl sm:text-2xl lg:text-3xl font-extrabold tracking-tight">
                 CLINIC PATIENT REGISTRATION
               </h1>
             </div>
@@ -629,17 +639,13 @@ export function RegistrationForm({ mode, clinicName, onBack, onSubmitSuccess }: 
                       <Search className="h-4 w-4" />
                     </div>
                     <input
-                      className={`${fieldClass} pl-10`}
+                      className={`${fieldClass} pl-10 uppercase`}
                       value={identifier}
                       required
                       maxLength={40}
                       disabled={submitting}
-                      placeholder="Enter Patient ID or 10-digit mobile number"
-                      onChange={(event) => {
-                        if (selectedId) clearPatient();
-                        setError('');
-                        setIdentifier(event.target.value);
-                      }}
+                      placeholder="Enter Patient ID (e.g. YHS00001) or 10-digit mobile number"
+                      onChange={handleIdentifierChange}
                     />
                   </div>
                 </label>
@@ -703,21 +709,23 @@ export function RegistrationForm({ mode, clinicName, onBack, onSubmitSuccess }: 
             </div>
           )}
 
-          {linkedUser && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-xs text-emerald-900">
-              <div className="flex items-center gap-2 font-medium">
-                <UserCheck className="h-4 w-4 text-emerald-600 shrink-0" />
-                <span>
-                  Linked to existing patient profile ({linkedUser.name}, Patient ID:{' '}
-                  <strong className="font-mono">{linkedUser.patientId}</strong>) — no duplicate user will be created.
-                </span>
+          {mode === 'new' && allowDuplicatePhone && (
+            <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl bg-sky-50/90 border border-sky-200 px-3.5 sm:px-4 py-2.5 sm:py-3 text-xs text-sky-950">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="h-7 w-7 rounded-lg bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
+                  <Phone className="h-4 w-4" />
+                </div>
+                <div className="min-w-0 leading-relaxed">
+                  <span className="font-semibold text-sky-900">Continuing with existing mobile number: </span>
+                  <strong className="font-mono text-sky-950">{fields.phone}</strong>
+                </div>
               </div>
               <button
                 type="button"
-                onClick={handleUnlinkExistingProfile}
-                className="text-emerald-700 hover:text-emerald-900 font-semibold underline cursor-pointer"
+                onClick={handleClearDuplicatePhone}
+                className="shrink-0 text-slate-600 hover:text-slate-900 font-semibold underline underline-offset-2 cursor-pointer"
               >
-                Use different number
+                Change number
               </button>
             </div>
           )}
@@ -763,15 +771,15 @@ export function RegistrationForm({ mode, clinicName, onBack, onSubmitSuccess }: 
                   </div>
                   <input
                     id="patient-name"
-                    className={`${fieldClass} min-w-0`}
+                    className={`${fieldClass} min-w-0 uppercase`}
                     type="text"
                     autoComplete="name"
                     required
                     minLength={2}
                     maxLength={100}
-                    placeholder="e.g. A. B. Kumar"
+                    placeholder="e.g. A. B. KUMAR"
                     value={fields.name}
-                    onChange={(event) => setFields((previous) => ({ ...previous, name: event.target.value }))}
+                    onChange={handleNameChange}
                   />
                 </div>
               </div>
@@ -782,8 +790,9 @@ export function RegistrationForm({ mode, clinicName, onBack, onSubmitSuccess }: 
                   Telephone number <span className="text-rose-500">*</span>
                 </label>
                 <input
+                  ref={phoneInputRef}
                   className={`${fieldClass} ${
-                    fieldErrors.phone || existingPhoneMatch
+                    fieldErrors.phone || (existingPhoneNumber && !allowDuplicatePhone)
                       ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-100'
                       : ''
                   }`}
@@ -802,6 +811,21 @@ export function RegistrationForm({ mode, clinicName, onBack, onSubmitSuccess }: 
                 {checkingPhone && (
                   <p className="text-xs text-slate-500 mt-1">Checking mobile number…</p>
                 )}
+                {mode === 'new' &&
+                  existingPhoneNumber &&
+                  !allowDuplicatePhone &&
+                  !showExistingPhonePopup && (
+                    <p className="text-xs text-amber-700 mt-1 font-medium">
+                      This mobile number is already registered.{' '}
+                      <button
+                        type="button"
+                        onClick={() => setShowExistingPhonePopup(true)}
+                        className="text-blue-700 hover:text-blue-800 underline font-semibold cursor-pointer"
+                      >
+                        Choose option
+                      </button>
+                    </p>
+                  )}
               </div>
 
               {/* Gender */}
@@ -823,34 +847,6 @@ export function RegistrationForm({ mode, clinicName, onBack, onSubmitSuccess }: 
                   ))}
                 </select>
               </div>
-
-              {/* Existing Mobile Number Alert Prompt in New Patient mode */}
-              {mode === 'new' && existingPhoneMatch && !linkedUser && (
-                <div
-                  role="alert"
-                  className="sm:col-span-2 rounded-xl border border-amber-300 bg-amber-50 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                >
-                  <div className="flex items-start gap-3">
-                    <AlertCircle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
-                    <div className="text-sm">
-                      <p className="font-bold text-amber-950">This mobile number is already registered.</p>
-                      <p className="text-xs text-amber-800 mt-0.5">
-                        Existing patient: <strong>{existingPhoneMatch.user.name}</strong> · Age:{' '}
-                        <strong>{existingPhoneMatch.user.age}</strong> · Patient ID:{' '}
-                        <span className="font-mono font-semibold">{existingPhoneMatch.user.patientId}</span>
-                      </p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleUseExistingProfile}
-                    className="shrink-0 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold text-white bg-blue-700 hover:bg-blue-800 shadow-xs transition-colors cursor-pointer"
-                  >
-                    <UserCheck className="h-4 w-4" />
-                    <span>Use Existing Patient Profile</span>
-                  </button>
-                </div>
-              )}
 
               {/* Age (years): 0 to 120 */}
               <div>
@@ -995,13 +991,20 @@ export function RegistrationForm({ mode, clinicName, onBack, onSubmitSuccess }: 
             >
               {submitting
                 ? 'Saving…'
-                : mode === 'existing' || linkedUser
+                : mode === 'existing'
                   ? 'Save consultation'
                   : 'Save registration'}
             </button>
           </form>
         </div>
       </section>
+      <ExistingPatientModal
+        isOpen={mode === 'new' && showExistingPhonePopup && Boolean(existingPhoneNumber)}
+        phoneNumber={existingPhoneNumber ?? fields.phone}
+        onYes={handleUseSamePhoneForNewPatient}
+        onNo={handleClearDuplicatePhone}
+        onClose={() => setShowExistingPhonePopup(false)}
+      />
     </div>
   );
 }
