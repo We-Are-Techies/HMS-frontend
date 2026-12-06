@@ -41,8 +41,9 @@ const initialFields = {
   diastolic: '',
 };
 
-const fieldClass =
-  'w-full px-3.5 sm:px-4 py-2.5 rounded-lg border border-slate-300 text-sm text-slate-900 bg-white transition-all hover:border-slate-400 focus:outline-none focus:ring-2 focus:border-blue-600 focus:ring-blue-100';
+const fieldBaseClass =
+  'w-full py-2.5 rounded-lg border border-slate-300 text-sm text-slate-900 bg-white transition-all hover:border-slate-400 focus:outline-none focus:ring-2 focus:border-blue-600 focus:ring-blue-100';
+const fieldClass = `${fieldBaseClass} px-3.5 sm:px-4`;
 const buttonClass =
   'w-full sm:w-auto rounded-xl bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-blue-600/20 hover:bg-blue-800 disabled:opacity-50 cursor-pointer';
 const headingClass =
@@ -639,7 +640,7 @@ export function RegistrationForm({ mode, clinicName, onBack, onSubmitSuccess }: 
                       <Search className="h-4 w-4" />
                     </div>
                     <input
-                      className={`${fieldClass} pl-10 uppercase`}
+                      className={`${fieldBaseClass} pl-10 pr-3.5 sm:pr-4 uppercase placeholder:normal-case`}
                       value={identifier}
                       required
                       maxLength={40}
