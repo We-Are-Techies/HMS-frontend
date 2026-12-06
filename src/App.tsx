@@ -45,11 +45,12 @@ export function App() {
   const addToast = useCallback(
     (toast: Omit<ToastNotification, 'id'>) => {
       const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      const durationMs = toast.durationMs ?? TOAST_DURATION_MS;
       setToasts((prev) => [...prev.slice(-3), { ...toast, id }]);
       const timer = setTimeout(() => {
         toastTimersRef.current.delete(id);
         setToasts((prev) => prev.filter((item) => item.id !== id));
-      }, TOAST_DURATION_MS);
+      }, durationMs);
       toastTimersRef.current.set(id, timer);
     },
     [],

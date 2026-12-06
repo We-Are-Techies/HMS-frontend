@@ -7,6 +7,7 @@ export interface ToastNotification {
   message: string;
   timestamp?: string;
   variant?: 'success' | 'info';
+  durationMs?: number;
 }
 
 interface ToastContainerProps {
