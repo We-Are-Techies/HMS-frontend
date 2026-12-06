@@ -43,11 +43,11 @@ const initialFields = {
 };
 
 const fieldClass =
-  'w-full px-4 py-2.5 rounded-lg border border-slate-300 text-sm text-slate-900 bg-white transition-all hover:border-slate-400 focus:outline-none focus:ring-2 focus:border-blue-600 focus:ring-blue-100';
+  'w-full px-3.5 sm:px-4 py-2.5 rounded-lg border border-slate-300 text-sm text-slate-900 bg-white transition-all hover:border-slate-400 focus:outline-none focus:ring-2 focus:border-blue-600 focus:ring-blue-100';
 const buttonClass =
-  'rounded-xl bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-blue-600/20 hover:bg-blue-800 disabled:opacity-50 cursor-pointer';
+  'w-full sm:w-auto rounded-xl bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-blue-600/20 hover:bg-blue-800 disabled:opacity-50 cursor-pointer';
 const headingClass =
-  'flex items-center gap-2 border-b border-slate-200 pb-3 mb-2 font-bold uppercase tracking-wide text-slate-900 sm:col-span-2';
+  'flex items-center gap-2.5 border-b border-slate-200 pb-3 mb-2 text-sm sm:text-base font-bold uppercase tracking-wide text-slate-900 sm:col-span-2';
 const optionalNumber = (value: string) => (value === '' ? undefined : Number(value));
 
 export function RegistrationForm({ mode, clinicName, onBack, onSubmitSuccess }: RegistrationFormProps) {
@@ -578,19 +578,19 @@ export function RegistrationForm({ mode, clinicName, onBack, onSubmitSuccess }: 
   };
 
   return (
-    <div lang="en" className="py-8 sm:py-12 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto">
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+    <div lang="en" className="py-5 sm:py-10 px-3 sm:px-6 lg:px-8 max-w-4xl mx-auto">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 mb-4 sm:mb-6">
         <button
           type="button"
           onClick={onBack}
           disabled={submitting}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 hover:text-blue-700 shadow-xs transition-colors cursor-pointer"
+          className="inline-flex items-center gap-2 px-3 py-1.5 sm:px-4 sm:py-2 rounded-lg text-xs sm:text-sm font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 hover:text-blue-700 shadow-xs transition-colors cursor-pointer"
         >
-          <ArrowLeft className="h-4 w-4" />
+          <ArrowLeft className="h-4 w-4 shrink-0" />
           <span>Back to Welcome</span>
         </button>
-        <div className="flex items-center gap-2 text-xs font-medium text-slate-500 bg-sky-50/80 px-3 py-1.5 rounded-full border border-sky-100">
-          <ShieldCheck className="h-4 w-4 text-blue-600" />
+        <div className="flex items-center gap-2 text-[11px] sm:text-xs font-medium text-slate-500 bg-sky-50/80 px-3 py-1.5 rounded-full border border-sky-100">
+          <ShieldCheck className="h-4 w-4 text-blue-600 shrink-0" />
           <span>
             {mode === 'existing' ? 'Existing Patient Clinical Intake' : 'Official Registration Form'}
           </span>
@@ -598,29 +598,29 @@ export function RegistrationForm({ mode, clinicName, onBack, onSubmitSuccess }: 
       </div>
 
       <section className="bg-white rounded-2xl border border-sky-100 shadow-xl shadow-slate-200/50 overflow-hidden">
-        <div className="bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 text-white p-6 sm:p-8 border-b border-blue-900">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <span className="text-xs uppercase tracking-wider font-semibold text-sky-400">
+        <div className="bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 text-white p-5 sm:p-8 border-b border-blue-900">
+          <div className="flex flex-col gap-3 sm:gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <span className="text-[11px] sm:text-xs uppercase tracking-wider font-semibold text-sky-400 block break-words">
                 {clinicName || 'Varma Nursing Home'} · Clinic OPD Intake
               </span>
-              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight mt-1">
+              <h1 className="text-xl sm:text-2xl lg:text-3xl font-extrabold tracking-tight mt-1">
                 CLINIC PATIENT REGISTRATION
               </h1>
             </div>
-            <div className="flex items-center gap-2 self-start sm:self-center px-3.5 py-1.5 rounded-lg bg-blue-900/60 border border-blue-700/50 text-xs text-sky-200">
-              <Activity className="h-4 w-4 text-sky-400" />
+            <div className="flex items-center gap-2 self-start sm:self-center shrink-0 px-3 py-1.5 rounded-lg bg-blue-900/60 border border-blue-700/50 text-xs text-sky-200">
+              <Activity className="h-4 w-4 text-sky-400 shrink-0" />
               <span>{mode === 'existing' ? 'Existing Patient Intake' : 'New Patient Intake'}</span>
             </div>
           </div>
         </div>
 
-        <div className="p-6 sm:p-10 space-y-6">
+        <div className="p-4 sm:p-8 lg:p-10 space-y-5 sm:space-y-6">
           {/* Existing Patient Search Box at the top of the form */}
           {mode === 'existing' && (
-            <div className="space-y-3 rounded-xl bg-sky-50/70 border border-sky-200 p-4 sm:p-5">
-              <form onSubmit={findPatient} className="flex flex-wrap items-end gap-3">
-                <label className="min-w-48 flex-1">
+            <div className="space-y-3 rounded-xl bg-sky-50/70 border border-sky-200 p-3.5 sm:p-5">
+              <form onSubmit={findPatient} className="flex flex-col sm:flex-row sm:items-end gap-3">
+                <label className="min-w-0 flex-1">
                   <span className="block text-sm font-semibold text-slate-800 mb-1.5">
                     Search Existing Patient (Patient ID or Mobile Number)
                   </span>
@@ -703,10 +703,6 @@ export function RegistrationForm({ mode, clinicName, onBack, onSubmitSuccess }: 
             </div>
           )}
 
-          {mode === 'new' && !linkedUser && (
-            <p className="text-sm text-slate-600">A unique Patient ID is assigned automatically when you save.</p>
-          )}
-
           {linkedUser && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-xs text-emerald-900">
               <div className="flex items-center gap-2 font-medium">
@@ -738,8 +734,8 @@ export function RegistrationForm({ mode, clinicName, onBack, onSubmitSuccess }: 
               className="grid gap-4 sm:grid-cols-2"
             >
               <h2 className={headingClass}>
-                <User className="h-8 w-8 rounded-md bg-blue-50 p-1.5 text-blue-700" />
-                Patient Identity & Demographics
+                <User className="h-8 w-8 shrink-0 rounded-md bg-blue-50 p-1.5 text-blue-700" />
+                <span>Patient Identity & Demographics</span>
               </h2>
 
               {/* Patient Name */}
@@ -748,7 +744,7 @@ export function RegistrationForm({ mode, clinicName, onBack, onSubmitSuccess }: 
                   Patient name <span className="text-rose-500">*</span>
                 </label>
                 <div className="flex gap-2">
-                  <div className="flex-none">
+                  <div className="w-24 sm:w-28 shrink-0">
                     <select
                       className={fieldClass}
                       aria-label="Patient title"
@@ -900,8 +896,8 @@ export function RegistrationForm({ mode, clinicName, onBack, onSubmitSuccess }: 
 
               {/* Body Measurements Section */}
               <h2 className={headingClass}>
-                <Ruler className="h-8 w-8 rounded-md bg-sky-50 p-1.5 text-sky-700" />
-                Body Measurements (optional)
+                <Ruler className="h-8 w-8 shrink-0 rounded-md bg-sky-50 p-1.5 text-sky-700" />
+                <span>Body Measurements (optional)</span>
               </h2>
 
               {/* Weight: 1 to 200 kg, decimals allowed, max 3 digits */}
@@ -948,8 +944,8 @@ export function RegistrationForm({ mode, clinicName, onBack, onSubmitSuccess }: 
 
               {/* Blood Pressure Section */}
               <h2 className={headingClass}>
-                <HeartPulse className="h-8 w-8 rounded-md bg-rose-50 p-1.5 text-rose-700" />
-                Blood Pressure (optional)
+                <HeartPulse className="h-8 w-8 shrink-0 rounded-md bg-rose-50 p-1.5 text-rose-700" />
+                <span>Blood Pressure (optional)</span>
               </h2>
 
               <div>
