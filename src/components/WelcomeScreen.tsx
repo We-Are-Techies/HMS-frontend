@@ -101,7 +101,7 @@ export const WelcomeScreen = ({
   }, []);
 
   return (
-    <div className="relative overflow-hidden py-10 sm:py-16 lg:py-20">
+    <div className="relative overflow-hidden py-6 sm:py-12 lg:py-16">
       {/* Background Subtle Gradient & Accents */}
       <div className="absolute inset-0 pointer-events-none -z-10">
         <div className="absolute -top-32 -left-32 w-96 h-96 bg-blue-100/50 rounded-full blur-3xl" />
@@ -109,8 +109,8 @@ export const WelcomeScreen = ({
         <div className="absolute bottom-0 left-1/3 w-80 h-80 bg-teal-50/50 rounded-full blur-2xl" />
       </div>
 
-      <div className="max-w-[90rem] mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 lg:grid-cols-[13.5rem_minmax(0,1fr)_13.5rem] xl:grid-cols-[15rem_minmax(0,52rem)_15rem] items-center justify-center gap-8 xl:gap-12">
+      <div className="max-w-[90rem] mx-auto px-3 sm:px-6 lg:px-8">
+        <div className="grid grid-cols-1 lg:grid-cols-[13.5rem_minmax(0,1fr)_13.5rem] xl:grid-cols-[15rem_minmax(0,52rem)_15rem] items-center justify-center gap-6 sm:gap-8 xl:gap-12">
           {/* Desktop Left QR Slot */}
           <div className="hidden lg:flex items-center justify-end min-h-[240px]">
             {qrSide === 'left' && (
@@ -119,52 +119,52 @@ export const WelcomeScreen = ({
           </div>
 
           {/* Center Main Welcome Card */}
-          <div className="w-full max-w-4xl mx-auto">
-            <div className="bg-white/90 backdrop-blur-md rounded-3xl border border-sky-100 shadow-xl shadow-slate-200/60 overflow-hidden">
+          <div className="w-full min-w-0 max-w-4xl mx-auto">
+            <div className="bg-white/90 backdrop-blur-md rounded-2xl sm:rounded-3xl border border-sky-100 shadow-xl shadow-slate-200/60 overflow-hidden">
               {/* Top Decorative Hospital Ribbon */}
-              <div className="h-2.5 bg-gradient-to-r from-blue-700 via-sky-500 to-teal-400" />
+              <div className="h-2 sm:h-2.5 bg-gradient-to-r from-blue-700 via-sky-500 to-teal-400" />
 
-              <div className="p-8 sm:p-12 lg:p-16 text-center max-w-3xl mx-auto">
+              <div className="p-5 sm:p-10 lg:p-14 text-center max-w-3xl mx-auto">
                 {/* Hospital Emblem & Badge */}
-                <div className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-sky-50 border border-sky-200 text-sky-800 text-xs font-semibold mb-6 shadow-xs">
-                  <Stethoscope className="h-4 w-4 text-blue-600" />
-                  <span>{clinicName} • Digital Clinic Portal</span>
+                <div className="inline-flex items-center justify-center gap-2 px-3 py-1.5 sm:px-4 rounded-full bg-sky-50 border border-sky-200 text-sky-800 text-[11px] sm:text-xs font-semibold mb-4 sm:mb-6 shadow-xs max-w-full">
+                  <Stethoscope className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-blue-600 shrink-0" />
+                  <span className="leading-snug">{clinicName} • Digital Clinic Portal</span>
                 </div>
 
                 {/* Main Headings */}
-                <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-slate-900 leading-tight">
+                <h1 className="text-2xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-slate-900 leading-tight break-words">
                   Welcome to <span className="bg-gradient-to-r from-blue-700 to-sky-600 bg-clip-text text-transparent">{clinicName}</span>
                 </h1>
 
-                <p className="mt-4 text-lg sm:text-xl font-medium text-slate-600">
+                <p className="mt-3 sm:mt-4 text-base sm:text-xl font-medium text-slate-600">
                   Patient Registration System
                 </p>
 
-                <p className="mt-3 text-sm text-slate-500 max-w-xl mx-auto leading-relaxed">
+                <p className="mt-2.5 sm:mt-3 text-xs sm:text-sm text-slate-500 max-w-xl mx-auto leading-relaxed">
                   Please initiate new patient clinical registration. Complete patient identity,
                   demographics, and vital signs including blood pressure, height, and weight for OPD consultation.
                 </p>
 
                 {/* Two Registration Options: New Patient & Existing Patient */}
-                <div className="mt-10 flex flex-col sm:flex-row items-center justify-center gap-4">
+                <div className="mt-7 sm:mt-10 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 sm:gap-4">
                   <button
                     type="button"
                     onClick={onNewPatient}
-                    className="w-full sm:w-auto inline-flex items-center justify-center gap-3 px-8 py-4 rounded-xl bg-gradient-to-r from-blue-700 to-sky-600 hover:from-blue-800 hover:to-sky-700 text-white font-semibold text-base shadow-lg shadow-blue-600/25 hover:shadow-xl hover:shadow-blue-600/35 hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 cursor-pointer"
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 sm:gap-3 px-5 py-3.5 sm:px-8 sm:py-4 rounded-xl bg-gradient-to-r from-blue-700 to-sky-600 hover:from-blue-800 hover:to-sky-700 text-white font-semibold text-sm sm:text-base shadow-lg shadow-blue-600/25 hover:shadow-xl hover:shadow-blue-600/35 hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 cursor-pointer"
                   >
-                    <UserPlus className="h-5 w-5" />
+                    <UserPlus className="h-5 w-5 shrink-0" />
                     <span>New Patient</span>
-                    <ArrowRight className="h-5 w-5" />
+                    <ArrowRight className="h-5 w-5 shrink-0" />
                   </button>
 
                   <button
                     type="button"
                     onClick={onExistingPatient}
-                    className="w-full sm:w-auto inline-flex items-center justify-center gap-3 px-8 py-4 rounded-xl bg-white hover:bg-sky-50 text-blue-700 border-2 border-blue-200 hover:border-blue-400 font-semibold text-base shadow-md shadow-slate-200/60 hover:shadow-lg hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 cursor-pointer"
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 sm:gap-3 px-5 py-3.5 sm:px-8 sm:py-4 rounded-xl bg-white hover:bg-sky-50 text-blue-700 border-2 border-blue-200 hover:border-blue-400 font-semibold text-sm sm:text-base shadow-md shadow-slate-200/60 hover:shadow-lg hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 cursor-pointer"
                   >
-                    <UserSearch className="h-5 w-5 text-blue-600" />
+                    <UserSearch className="h-5 w-5 text-blue-600 shrink-0" />
                     <span>Existing Patient</span>
-                    <ArrowRight className="h-5 w-5 text-blue-600" />
+                    <ArrowRight className="h-5 w-5 text-blue-600 shrink-0" />
                   </button>
                 </div>
               </div>

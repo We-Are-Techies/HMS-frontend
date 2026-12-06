@@ -59,39 +59,40 @@ export const PatientDetailModal: React.FC<PatientDetailModalProps> = ({
   const dia = patient.bloodPressureVitals?.diastolic;
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 sm:p-6 animate-in fade-in duration-200">
-      <div className="bg-white rounded-3xl max-w-2xl w-full border border-slate-200 shadow-2xl overflow-hidden transform transition-all">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200">
+      <div className="flex min-h-full items-center justify-center p-3 sm:p-6">
+      <div className="bg-white rounded-2xl sm:rounded-3xl max-w-2xl w-full border border-slate-200 shadow-2xl overflow-hidden transform transition-all">
         {/* Header */}
-        <div className="bg-gradient-to-r from-blue-700 via-blue-800 to-sky-700 p-6 text-white flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="h-10 w-10 rounded-xl bg-white/10 backdrop-blur-md flex items-center justify-center text-white border border-white/20">
+        <div className="bg-gradient-to-r from-blue-700 via-blue-800 to-sky-700 p-4 sm:p-6 text-white flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="h-9 w-9 sm:h-10 sm:w-10 shrink-0 rounded-xl bg-white/10 backdrop-blur-md flex items-center justify-center text-white border border-white/20">
               <FileText className="h-5 w-5" />
             </div>
-            <div>
-              <h3 className="font-bold text-lg text-white">Patient Clinical Intake Record</h3>
-              <p className="text-xs text-sky-200 font-mono">{patient.clinicName ?? clinicName} • Registration Summary</p>
+            <div className="min-w-0">
+              <h3 className="font-bold text-base sm:text-lg text-white leading-snug">Patient Clinical Intake Record</h3>
+              <p className="text-[11px] sm:text-xs text-sky-200 font-mono truncate">{patient.clinicName ?? clinicName} • Registration Summary</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
+            className="shrink-0 p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
         {/* Content Body */}
-        <div className="p-6 sm:p-8 space-y-6">
+        <div className="p-4 sm:p-8 space-y-4 sm:space-y-6">
           {/* Patient Primary Banner */}
-          <div className="bg-slate-50 rounded-2xl p-4 border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-3.5">
-              <div className="h-12 w-12 rounded-2xl bg-blue-100 text-blue-700 flex items-center justify-center font-bold text-lg">
-                <User className="h-6 w-6" />
+          <div className="bg-slate-50 rounded-2xl p-3.5 sm:p-4 border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
+            <div className="flex items-center gap-3 sm:gap-3.5 min-w-0">
+              <div className="h-11 w-11 sm:h-12 sm:w-12 shrink-0 rounded-2xl bg-blue-100 text-blue-700 flex items-center justify-center font-bold text-lg">
+                <User className="h-5 w-5 sm:h-6 sm:w-6" />
               </div>
-              <div>
-                <h4 className="font-bold text-slate-900 text-base">{formatPatientName(patient.patientIdentity)}</h4>
-                <div className="flex items-center gap-2 mt-0.5">
+              <div className="min-w-0">
+                <h4 className="font-bold text-slate-900 text-sm sm:text-base break-words">{formatPatientName(patient.patientIdentity)}</h4>
+                <div className="flex flex-wrap items-center gap-2 mt-0.5">
                   <span className="text-xs text-slate-600 font-medium">{patient.patientIdentity.age} yr {patient.patientIdentity.ageMonths != null && `${patient.patientIdentity.ageMonths} mo`}</span>
                   <span className="text-slate-300">•</span>
                   <span className={`text-xs px-2 py-0.5 rounded-md font-semibold border ${
@@ -102,20 +103,20 @@ export const PatientDetailModal: React.FC<PatientDetailModalProps> = ({
                     {patient.patientIdentity.gender}
                   </span>
                 </div>
-                {patient.patientIdentity.phone && <p className="text-xs text-slate-600">{patient.patientIdentity.phone}</p>}
+                {patient.patientIdentity.phone && <p className="text-xs text-slate-600 mt-0.5">{patient.patientIdentity.phone}</p>}
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
-              <div className="text-right">
+            <div className="flex items-center justify-between sm:justify-end gap-2 pt-2.5 sm:pt-0 border-t sm:border-t-0 border-slate-200/80 shrink-0">
+              <div className="sm:text-right min-w-0">
                 <span className="text-[10px] uppercase font-bold text-slate-400 block tracking-wider">Patient ID</span>
-                <span className="text-xs font-mono font-bold text-slate-700">{patient.patientId ?? patient._id}</span>
+                <span className="text-xs font-mono font-bold text-slate-700 break-all">{patient.patientId ?? patient._id}</span>
               </div>
               <button
                 type="button"
                 onClick={handleCopyId}
                 title="Copy ID"
-                className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-500 cursor-pointer transition-colors"
+                className="shrink-0 p-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-500 cursor-pointer transition-colors"
               >
                 {copied ? <Check className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4" />}
               </button>
@@ -145,9 +146,9 @@ export const PatientDetailModal: React.FC<PatientDetailModalProps> = ({
 
             {/* Body Measurements & BMI Card */}
             <div className="rounded-2xl border border-slate-200 p-4 bg-white shadow-xs">
-              <div className="flex items-center justify-between mb-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                 <div className="flex items-center gap-2 text-blue-600">
-                  <Activity className="h-4 w-4" />
+                  <Activity className="h-4 w-4 shrink-0" />
                   <span className="text-xs font-bold uppercase tracking-wider text-slate-700">Body Measurements</span>
                 </div>
                 {bmi && <span className={`text-[11px] px-2 py-0.5 rounded-full font-semibold border ${bmiBadgeClass}`}>
@@ -187,15 +188,16 @@ export const PatientDetailModal: React.FC<PatientDetailModalProps> = ({
         </div>
 
         {/* Modal Footer Actions */}
-        <div className="bg-slate-50 px-6 py-4 border-t border-slate-200 flex items-center justify-end">
+        <div className="bg-slate-50 px-4 sm:px-6 py-3.5 sm:py-4 border-t border-slate-200 flex items-center justify-end">
           <button
             type="button"
             onClick={onClose}
-            className="px-5 py-2 rounded-xl text-xs font-bold text-white bg-blue-700 hover:bg-blue-800 transition-colors shadow-sm cursor-pointer"
+            className="w-full sm:w-auto px-5 py-2.5 sm:py-2 rounded-xl text-xs font-bold text-white bg-blue-700 hover:bg-blue-800 transition-colors shadow-sm cursor-pointer"
           >
             Close
           </button>
         </div>
+      </div>
       </div>
     </div>
   );

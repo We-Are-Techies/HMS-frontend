@@ -63,30 +63,30 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({
   };
 
   return (
-    <div className="py-12 px-4 sm:px-6 lg:px-8 max-w-md mx-auto">
+    <div className="py-6 sm:py-12 px-3 sm:px-6 lg:px-8 max-w-md mx-auto">
       {/* Back button */}
-      <div className="mb-6">
+      <div className="mb-4 sm:mb-6">
         <button
           type="button"
           onClick={onBackToPortal}
           className="inline-flex items-center gap-2 text-xs font-semibold text-slate-600 hover:text-blue-700 transition-colors cursor-pointer"
         >
-          <ArrowLeft className="h-4 w-4" />
+          <ArrowLeft className="h-4 w-4 shrink-0" />
           <span>Back to Patient Registration</span>
         </button>
       </div>
 
       {/* Main Login Card */}
-      <div className="bg-white rounded-3xl border border-sky-100 shadow-xl shadow-sky-950/5 p-8 sm:p-10 relative overflow-hidden">
+      <div className="bg-white rounded-2xl sm:rounded-3xl border border-sky-100 shadow-xl shadow-sky-950/5 p-5 sm:p-8 lg:p-10 relative overflow-hidden">
         {/* Subtle decorative gradient top bar */}
         <div className="absolute top-0 left-0 right-0 h-2 bg-gradient-to-r from-blue-700 via-sky-600 to-teal-500" />
 
         {/* Icon & Heading */}
-        <div className="text-center mb-8">
-          <div className="mx-auto h-14 w-14 rounded-2xl bg-gradient-to-tr from-blue-700 to-sky-500 flex items-center justify-center text-white shadow-lg shadow-blue-600/20 mb-4">
-            <ShieldCheck className="h-8 w-8" />
+        <div className="text-center mb-6 sm:mb-8">
+          <div className="mx-auto h-12 w-12 sm:h-14 sm:w-14 rounded-2xl bg-gradient-to-tr from-blue-700 to-sky-500 flex items-center justify-center text-white shadow-lg shadow-blue-600/20 mb-3.5 sm:mb-4">
+            <ShieldCheck className="h-7 w-7 sm:h-8 sm:w-8" />
           </div>
-          <h2 className="text-2xl font-bold text-slate-900 tracking-tight">Admin Portal</h2>
+          <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">Admin Portal</h2>
           <p className="text-xs text-slate-500 mt-1">
             {clinicName} • Clinical Operations & Patient Management
           </p>

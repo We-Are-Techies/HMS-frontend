@@ -21,7 +21,7 @@ export const ToastContainer: React.FC<ToastContainerProps> = ({ toasts, onDismis
     <div
       aria-live="polite"
       aria-label="Notifications"
-      className="fixed top-5 right-5 z-[60] flex flex-col gap-3 w-[calc(100%-2.5rem)] sm:w-96 pointer-events-none"
+      className="fixed top-3 inset-x-3 sm:inset-x-auto sm:top-5 sm:right-5 z-[60] flex flex-col gap-2.5 sm:gap-3 sm:w-96 pointer-events-none"
     >
       {toasts.map((toast) => {
         const isInfo = toast.variant === 'info';

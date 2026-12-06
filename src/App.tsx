@@ -224,7 +224,7 @@ export function App() {
           onGoToPublicPortal={handleBackToWelcome}
         />
       ) : (
-        <div className="min-h-screen bg-gradient-to-b from-sky-50/40 via-white to-slate-50 text-slate-800 flex flex-col font-sans antialiased selection:bg-blue-600 selection:text-white">
+        <div className="min-h-screen overflow-x-clip bg-gradient-to-b from-sky-50/40 via-white to-slate-50 text-slate-800 flex flex-col font-sans antialiased selection:bg-blue-600 selection:text-white">
           {/* Clinic Header */}
           <Header clinicName={clinicName} onGoHome={handleBackToWelcome} onGoToAdmin={handleGoToAdmin} />
 
@@ -266,8 +266,8 @@ export function App() {
           </main>
 
           {/* Footer */}
-          <footer className="mt-auto bg-white border-t border-slate-200 py-6 text-xs text-slate-500">
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <footer className="mt-auto bg-white border-t border-slate-200 py-5 sm:py-6 text-xs text-slate-500">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-4 text-center sm:text-left">
               <p>© {CURRENT_YEAR} {clinicName}. All rights reserved.</p>
               <button
                 type="button"

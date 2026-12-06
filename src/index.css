@@ -7,10 +7,12 @@
   color-scheme: light;
 }
 
+html,
 body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
+  overflow-x: clip;
   background-color: #f8fafc;
   color: #0f172a;
 }

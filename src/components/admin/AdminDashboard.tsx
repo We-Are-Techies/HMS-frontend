@@ -467,41 +467,43 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-800 pb-16">
+    <div className="min-h-screen overflow-x-clip bg-slate-50 text-slate-800 pb-12 sm:pb-16">
       {/* Top Admin Header Bar */}
       <header className="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-xs">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-20">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between gap-2.5 sm:gap-4 min-h-16 sm:min-h-20 py-2.5 sm:py-3">
             {/* Branding */}
-            <div className="flex items-center gap-3">
-              <div className="h-11 w-11 rounded-xl bg-gradient-to-tr from-blue-700 to-sky-500 flex items-center justify-center text-white shadow-md shadow-blue-500/20">
-                <Activity className="h-6 w-6 stroke-[2.5]" />
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+              <div className="h-10 w-10 sm:h-11 sm:w-11 shrink-0 rounded-xl bg-gradient-to-tr from-blue-700 to-sky-500 flex items-center justify-center text-white shadow-md shadow-blue-500/20">
+                <Activity className="h-5 w-5 sm:h-6 sm:w-6 stroke-[2.5]" />
               </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h1 className="text-lg font-bold tracking-tight text-slate-900">
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                  <h1 className="text-sm sm:text-lg font-bold tracking-tight text-slate-900 leading-snug break-words">
                     {clinicName.toUpperCase()}
                   </h1>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-blue-100 text-blue-800 border border-blue-200">
+                  <span className="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-blue-100 text-blue-800 border border-blue-200 whitespace-nowrap">
                     Admin Portal
                   </span>
                 </div>
-                <p className="text-xs text-slate-500 font-medium">
+                <p className="text-[11px] sm:text-xs text-slate-500 font-medium leading-snug truncate">
                   Patient Intake & Clinical Vitals Dashboard
                 </p>
               </div>
             </div>
 
             {/* Admin Profile & Actions */}
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
               {/* Back to Public Portal Button */}
               <button
                 type="button"
                 onClick={onGoToPublicPortal}
-                className="hidden md:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:text-blue-700 hover:bg-slate-100 border border-slate-200 transition-colors cursor-pointer"
+                title="Go to Patient Registration Form"
+                aria-label="Go to Patient Registration Form"
+                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:text-blue-700 hover:bg-slate-100 border border-slate-200 transition-colors cursor-pointer"
               >
-                <ArrowLeft className="h-3.5 w-3.5" />
-                <span>Patient Registration Form</span>
+                <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
+                <span className="hidden lg:inline whitespace-nowrap">Patient Registration Form</span>
               </button>
 
               {/* Clickable Admin User Icon & Settings Trigger */}
@@ -510,26 +512,27 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 onClick={() => setIsSettingsOpen(true)}
                 title="Admin Account & Clinic Settings"
                 aria-label="Open Admin Account and Clinic Settings"
-                className="flex items-center gap-2.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-sky-50 border border-slate-200 hover:border-blue-300 transition-colors cursor-pointer group"
+                className="flex items-center gap-2 sm:gap-2.5 px-2 sm:px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-sky-50 border border-slate-200 hover:border-blue-300 transition-colors cursor-pointer group"
               >
-                <div className="h-7 w-7 rounded-lg bg-blue-700 group-hover:bg-blue-800 text-white flex items-center justify-center transition-colors">
+                <div className="h-7 w-7 shrink-0 rounded-lg bg-blue-700 group-hover:bg-blue-800 text-white flex items-center justify-center transition-colors">
                   <User className="h-4 w-4" />
                 </div>
                 <div className="hidden sm:block text-left text-xs">
                   <p className="font-bold text-slate-900 leading-tight">{admin.name}</p>
                   <p className="text-[10px] text-slate-500 leading-tight">{admin.email}</p>
                 </div>
-                <ShieldCheck className="hidden sm:block h-4 w-4 text-emerald-600 ml-1" />
+                <ShieldCheck className="hidden md:block h-4 w-4 text-emerald-600 ml-1 shrink-0" />
               </button>
 
               {/* Logout Button */}
               <button
                 type="button"
                 onClick={handleLogoutClick}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition-colors cursor-pointer"
                 title="Logout Admin Session"
+                aria-label="Logout Admin Session"
               >
-                <LogOut className="h-4 w-4" />
+                <LogOut className="h-4 w-4 shrink-0" />
                 <span className="hidden sm:inline">Logout</span>
               </button>
             </div>
@@ -538,11 +541,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       </header>
 
       {/* Main Container */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 space-y-8">
+      <main className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-5 sm:pt-8 space-y-6 sm:space-y-8">
         {/* KPI Stats Overview Cards */}
         <div>
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-xl font-bold text-slate-900 tracking-tight">Clinical Overview</h2>
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <h2 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">Clinical Overview</h2>
             <button
               type="button"
               onClick={handleRefresh}
@@ -586,22 +589,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         </div>
 
         {/* Patient Registrations Management Section */}
-        <div className="bg-white rounded-3xl border border-slate-200 shadow-xs overflow-hidden">
+        <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 shadow-xs overflow-hidden">
           {/* Section Header & Filters */}
-          <div className="p-6 border-b border-slate-100 flex flex-col gap-4">
+          <div className="p-4 sm:p-6 border-b border-slate-100 flex flex-col gap-3 sm:gap-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <FileSpreadsheet className="h-5 w-5 text-blue-600" />
-                <h3 className="text-lg font-bold text-slate-900 tracking-tight">
+                <FileSpreadsheet className="h-5 w-5 text-blue-600 shrink-0" />
+                <h3 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
                   Patient Registrations Management
                 </h3>
               </div>
             </div>
 
             {/* Controls Bar: Search (Left), Date Picker (Center), Export & Clear (Right) */}
-            <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 pt-2">
+            <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 sm:gap-4 pt-1 sm:pt-2">
               {/* Left: Search Bar */}
-              <div className="relative flex-1 max-w-md">
+              <div className="relative w-full lg:flex-1 lg:max-w-md">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
                   <Search className="h-4 w-4" />
                 </div>
@@ -618,8 +621,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </div>
 
               {/* Center: Date Picker */}
-              <div className="flex items-center justify-center gap-2">
-                <div className="relative">
+              <div className="flex items-center gap-2 w-full lg:w-auto">
+                <div className="relative flex-1 lg:flex-initial">
                   <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
                     <Calendar className="h-4 w-4" />
                   </div>
@@ -630,7 +633,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       setDateFilter(e.target.value);
                       setCurrentPage(1);
                     }}
-                    className="pl-10 pr-3 py-2.5 rounded-xl border border-slate-200 text-xs font-medium text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-blue-600 focus:border-blue-600 bg-slate-50/50 cursor-pointer"
+                    className="w-full lg:w-auto pl-10 pr-3 py-2.5 rounded-xl border border-slate-200 text-xs font-medium text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-blue-600 focus:border-blue-600 bg-slate-50/50 cursor-pointer"
                     title="Select date to filter and export"
                   />
                 </div>
@@ -641,7 +644,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       setDateFilter('');
                       setCurrentPage(1);
                     }}
-                    className="p-2 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
+                    className="shrink-0 p-2 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
                     title="Clear date filter"
                   >
                     <X className="h-4 w-4" />
@@ -650,12 +653,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </div>
 
               {/* Right: Export Button & Clear */}
-              <div className="flex items-center justify-end gap-2.5">
+              <div className="flex flex-wrap items-center justify-stretch sm:justify-end gap-2.5">
                 {(searchQuery || dateFilter) && (
                   <button
                     type="button"
                     onClick={handleClearFilters}
-                    className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer"
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer"
                   >
                     <X className="h-3.5 w-3.5" />
                     <span>Clear All</span>
@@ -666,30 +669,156 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   type="button"
                   onClick={handleExportToExcel}
                   disabled={exporting}
-                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 shadow-md shadow-emerald-600/20 hover:shadow-lg hover:shadow-emerald-600/30 transition-all cursor-pointer disabled:opacity-50"
+                  className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 shadow-md shadow-emerald-600/20 hover:shadow-lg hover:shadow-emerald-600/30 transition-all cursor-pointer disabled:opacity-50 whitespace-nowrap"
                   title="Export patient details to Excel"
                 >
-                  <FileSpreadsheet className={`h-4 w-4 ${exporting ? 'animate-spin' : ''}`} />
+                  <FileSpreadsheet className={`h-4 w-4 shrink-0 ${exporting ? 'animate-spin' : ''}`} />
                   <span>{exporting ? 'Exporting…' : dateFilter ? `Export Excel (${dateFilter})` : 'Export to Excel'}</span>
                 </button>
               </div>
             </div>
           </div>
 
-          {/* Table Container */}
-          <div className="overflow-x-auto">
+          {/* Mobile & Tablet Card List View */}
+          <div className="block lg:hidden divide-y divide-slate-100">
+            {tableLoading ? (
+              Array.from({ length: 4 }).map((_, i) => (
+                <div key={`mobile-skeleton-${i}`} className="p-4 space-y-3 animate-pulse">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="h-4 bg-slate-200 rounded-md w-36" />
+                    <div className="h-5 bg-slate-200 rounded-md w-16" />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="h-3.5 bg-slate-200 rounded-md w-24" />
+                    <div className="h-3.5 bg-slate-200 rounded-md w-20" />
+                  </div>
+                </div>
+              ))
+            ) : tableError ? (
+              <div className="py-10 px-4 text-center text-rose-600">
+                <AlertTriangle className="h-8 w-8 mx-auto mb-2 text-rose-500" />
+                <p className="font-bold text-sm">{tableError}</p>
+                <button
+                  type="button"
+                  onClick={handleRefresh}
+                  className="mt-3 px-4 py-1.5 rounded-lg text-xs font-semibold bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 transition-colors cursor-pointer"
+                >
+                  Retry Loading Records
+                </button>
+              </div>
+            ) : patients.length === 0 ? (
+              <div className="py-12 px-4 text-center text-slate-500">
+                <Users className="h-10 w-10 mx-auto mb-3 text-slate-300" />
+                <p className="font-bold text-slate-800 text-sm">No Patient Registrations Found</p>
+                <p className="text-xs text-slate-400 mt-1">
+                  {searchQuery || dateFilter
+                    ? 'No patients matched your current filter criteria.'
+                    : 'No patient registrations have been submitted yet.'}
+                </p>
+                {(searchQuery || dateFilter) && (
+                  <button
+                    type="button"
+                    onClick={handleClearFilters}
+                    className="mt-3 px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-50 text-blue-700 hover:bg-blue-100 transition-colors cursor-pointer border border-blue-200"
+                  >
+                    Clear Filters
+                  </button>
+                )}
+              </div>
+            ) : (
+              patients.map((p) => {
+                const sys = p.bloodPressureVitals?.systolic;
+                const dia = p.bloodPressureVitals?.diastolic;
+
+                return (
+                  <div
+                    key={`mobile-${p._id}`}
+                    onClick={() => setSelectedPatient(p)}
+                    className="p-4 hover:bg-sky-50/40 active:bg-sky-50/70 transition-colors cursor-pointer space-y-3"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="font-bold text-sm text-slate-900 break-words">
+                          {formatPatientName(p.patientIdentity)}
+                        </p>
+                        <p className="text-[11px] font-mono font-bold text-blue-700 mt-0.5 break-all">
+                          {p.patientId ?? p._id.slice(-8)}
+                        </p>
+                      </div>
+                      <span
+                        className={`shrink-0 inline-block px-2 py-0.5 rounded-md text-[11px] font-semibold border ${
+                          p.patientIdentity.gender === 'Female'
+                            ? 'bg-pink-50 text-pink-700 border-pink-200'
+                            : 'bg-blue-50 text-blue-700 border-blue-200'
+                        }`}
+                      >
+                        {p.patientIdentity.gender}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 rounded-xl bg-slate-50 border border-slate-100 p-2.5 text-xs">
+                      <div>
+                        <span className="block text-[10px] uppercase font-bold text-slate-400">Age</span>
+                        <span className="font-semibold text-slate-800">
+                          {p.patientIdentity.age}y {p.patientIdentity.ageMonths != null && `${p.patientIdentity.ageMonths}m`}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="block text-[10px] uppercase font-bold text-slate-400">BP</span>
+                        <span className="font-mono font-bold text-slate-900">
+                          {sys ?? '—'}/{dia ?? '—'}
+                        </span>{' '}
+                        <span className="text-[10px] text-slate-400">mmHg</span>
+                      </div>
+                      <div>
+                        <span className="block text-[10px] uppercase font-bold text-slate-400">Height</span>
+                        <span className="font-mono text-slate-800">{p.bodyMeasurements?.height ?? '—'}</span>{' '}
+                        <span className="text-[10px] text-slate-400">cm</span>
+                      </div>
+                      <div>
+                        <span className="block text-[10px] uppercase font-bold text-slate-400">Weight</span>
+                        <span className="font-mono text-slate-800">{p.bodyMeasurements?.weight ?? '—'}</span>{' '}
+                        <span className="text-[10px] text-slate-400">kg</span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 pt-0.5">
+                      <div className="text-[11px] text-slate-500 font-mono">
+                        <span className="font-sans font-medium text-slate-700">{p.registrationTimestamp.date}</span> ·{' '}
+                        {p.registrationTimestamp.time}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedPatient(p);
+                        }}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:text-blue-700 hover:border-blue-300 hover:bg-sky-50 transition-colors shadow-2xs cursor-pointer shrink-0"
+                      >
+                        <Eye className="h-3.5 w-3.5 text-blue-600" />
+                        <span>View</span>
+                      </button>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          {/* Desktop & Laptop Table Container */}
+          <div className="hidden lg:block overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-slate-50/75 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                  <th className="py-3.5 px-4">Registration ID</th>
+                  <th className="py-3.5 px-4 whitespace-nowrap">Registration ID</th>
                   <th className="py-3.5 px-4">Patient Name</th>
-                  <th className="py-3.5 px-3">Age</th>
-                  <th className="py-3.5 px-3">Gender</th>
-                  <th className="py-3.5 px-3">Height</th>
-                  <th className="py-3.5 px-3">Weight</th>
-                  <th className="py-3.5 px-4">Blood Pressure</th>
-                  <th className="py-3.5 px-4">Registered Date & Time</th>
-                  <th className="py-3.5 px-4 text-right">Actions</th>
+                  <th className="py-3.5 px-3 whitespace-nowrap">Age</th>
+                  <th className="py-3.5 px-3 whitespace-nowrap">Gender</th>
+                  <th className="py-3.5 px-3 whitespace-nowrap">Height</th>
+                  <th className="py-3.5 px-3 whitespace-nowrap">Weight</th>
+                  <th className="py-3.5 px-4 whitespace-nowrap">Blood Pressure</th>
+                  <th className="py-3.5 px-4 whitespace-nowrap">Registered Date & Time</th>
+                  <th className="py-3.5 px-4 text-right whitespace-nowrap">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-xs">
@@ -768,12 +897,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         </td>
 
                         {/* 3. Age */}
-                        <td className="py-3.5 px-3 text-slate-700 font-medium">
+                        <td className="py-3.5 px-3 text-slate-700 font-medium whitespace-nowrap">
                           {p.patientIdentity.age}y {p.patientIdentity.ageMonths != null && `${p.patientIdentity.ageMonths}m`}
                         </td>
 
                         {/* 4. Gender */}
-                        <td className="py-3.5 px-3">
+                        <td className="py-3.5 px-3 whitespace-nowrap">
                           <span className={`inline-block px-2 py-0.5 rounded-md text-[11px] font-semibold border ${
                             p.patientIdentity.gender === 'Female' 
                               ? 'bg-pink-50 text-pink-700 border-pink-200' 
@@ -784,17 +913,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         </td>
 
                         {/* 5. Height (cm) */}
-                        <td className="py-3.5 px-3 font-mono text-slate-800">
+                        <td className="py-3.5 px-3 font-mono text-slate-800 whitespace-nowrap">
                           {p.bodyMeasurements?.height ?? '—'} <span className="text-[10px] text-slate-400">cm</span>
                         </td>
 
                         {/* 6. Weight (kg) */}
-                        <td className="py-3.5 px-3 font-mono text-slate-800">
+                        <td className="py-3.5 px-3 font-mono text-slate-800 whitespace-nowrap">
                           {p.bodyMeasurements?.weight ?? '—'} <span className="text-[10px] text-slate-400">kg</span>
                         </td>
 
                         {/* 7 & 8. Systolic & Diastolic BP */}
-                        <td className="py-3.5 px-4">
+                        <td className="py-3.5 px-4 whitespace-nowrap">
                           <div className="flex items-center gap-1.5 font-mono">
                             <span className="font-bold text-slate-900">
                               {sys ?? '—'}/{dia ?? '—'}
@@ -804,13 +933,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         </td>
 
                         {/* 9. Registration Date & Time */}
-                        <td className="py-3.5 px-4 text-slate-600">
+                        <td className="py-3.5 px-4 text-slate-600 whitespace-nowrap">
                           <div className="font-medium text-slate-800">{p.registrationTimestamp.date}</div>
                           <div className="text-[11px] text-slate-400 font-mono">{p.registrationTimestamp.time}</div>
                         </td>
 
                         {/* Action: View Details */}
-                        <td className="py-3.5 px-4 text-right" onClick={(e) => e.stopPropagation()}>
+                        <td className="py-3.5 px-4 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                           <button
                             type="button"
                             onClick={() => setSelectedPatient(p)}
@@ -829,13 +958,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           </div>
 
           {/* Pagination Bar */}
-          <div className="px-6 py-4 border-t border-slate-100 bg-slate-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs text-slate-600">
-            <div className="flex items-center gap-3">
+          <div className="px-4 sm:px-6 py-4 border-t border-slate-100 bg-slate-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 text-xs text-slate-600">
+            <div className="flex flex-wrap items-center gap-2 sm:gap-3">
               <span>
                 Showing <strong>{patients.length > 0 ? (currentPage - 1) * limitPerPage + 1 : 0}</strong> to{' '}
                 <strong>{Math.min(currentPage * limitPerPage, totalRecords)}</strong> of <strong>{totalRecords}</strong> patients
               </span>
-              <span className="text-slate-300">|</span>
+              <span className="hidden sm:inline text-slate-300">|</span>
               <div className="flex items-center gap-1.5">
                 <span className="text-slate-500">Per page:</span>
                 <select
@@ -854,7 +983,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 w-full sm:w-auto">
               <button
                 type="button"
                 disabled={currentPage <= 1 || tableLoading}
@@ -865,7 +994,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <span>Previous</span>
               </button>
 
-              <span className="px-2 font-mono font-bold text-slate-700">
+              <span className="px-2 font-mono font-bold text-slate-700 whitespace-nowrap">
                 Page {currentPage} of {totalPages}
               </span>
 
