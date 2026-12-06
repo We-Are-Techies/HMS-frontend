@@ -616,12 +616,12 @@ export function RegistrationForm({ mode, clinicName, onBack, onSubmitSuccess }: 
           <div className="flex flex-col gap-3 sm:gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
               <h1 className="text-xl sm:text-2xl lg:text-3xl font-extrabold tracking-tight">
-                CLINIC PATIENT REGISTRATION
+                Outpatient Registration
               </h1>
             </div>
             <div className="flex items-center gap-2 self-start sm:self-center shrink-0 px-3 py-1.5 rounded-lg bg-blue-900/60 border border-blue-700/50 text-xs text-sky-200">
               <Activity className="h-4 w-4 text-sky-400 shrink-0" />
-              <span>{mode === 'existing' ? 'Existing Patient Intake' : 'New Patient Intake'}</span>
+              <span>{mode === 'existing' ? 'Existing Patient Registration' : 'New Patient Registration'}</span>
             </div>
           </div>
         </div>
@@ -744,7 +744,7 @@ export function RegistrationForm({ mode, clinicName, onBack, onSubmitSuccess }: 
             >
               <h2 className={headingClass}>
                 <User className="h-8 w-8 shrink-0 rounded-md bg-blue-50 p-1.5 text-blue-700" />
-                <span>Patient Identity & Demographics</span>
+                <span>Patient Demographics</span>
               </h2>
 
               {/* Patient Name */}
@@ -891,10 +891,10 @@ export function RegistrationForm({ mode, clinicName, onBack, onSubmitSuccess }: 
                 )}
               </div>
 
-              {/* Body Measurements Section */}
+              {/* Anthropometry Section */}
               <h2 className={headingClass}>
                 <Ruler className="h-8 w-8 shrink-0 rounded-md bg-sky-50 p-1.5 text-sky-700" />
-                <span>Body Measurements (optional)</span>
+                <span>Anthropometry</span>
               </h2>
 
               {/* Weight: 1 to 200 kg, decimals allowed, max 3 digits */}
@@ -942,7 +942,7 @@ export function RegistrationForm({ mode, clinicName, onBack, onSubmitSuccess }: 
               {/* Blood Pressure Section */}
               <h2 className={headingClass}>
                 <HeartPulse className="h-8 w-8 shrink-0 rounded-md bg-rose-50 p-1.5 text-rose-700" />
-                <span>Blood Pressure (optional)</span>
+                <span>Blood Pressure</span>
               </h2>
 
               <div>
@@ -990,11 +990,7 @@ export function RegistrationForm({ mode, clinicName, onBack, onSubmitSuccess }: 
               className={buttonClass}
               disabled={submitting || (mode === 'existing' && !selectedId)}
             >
-              {submitting
-                ? 'Saving…'
-                : mode === 'existing'
-                  ? 'Save consultation'
-                  : 'Save registration'}
+              {submitting ? 'Saving…' : 'SAVE'}
             </button>
           </form>
         </div>

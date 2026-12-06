@@ -9,7 +9,7 @@ interface SuccessModalProps {
   onGoHome: () => void;
 }
 
-export function SuccessModal({ record, isConsultation, onRegisterAnother, onGoHome }: SuccessModalProps) {
+export function SuccessModal({ record, isConsultation: _isConsultation, onRegisterAnother, onGoHome }: SuccessModalProps) {
   const t = (english: string, tamil: string) => record.language === 'ta' ? tamil : english;
   const { patientIdentity, registrationTimestamp, bodyMeasurements, bloodPressureVitals } = record;
   const detailItems = [
@@ -34,9 +34,7 @@ export function SuccessModal({ record, isConsultation, onRegisterAnother, onGoHo
             <CheckCircle2 className="h-8 w-8 sm:h-10 sm:w-10 text-white stroke-[2.5]" />
           </div>
           <h1 className="text-xl sm:text-3xl font-extrabold tracking-tight">
-            {isConsultation
-              ? t('Consultation saved', 'ஆலோசனை சேமிக்கப்பட்டது')
-              : t('Registration saved', 'பதிவு சேமிக்கப்பட்டது')}
+            {t('Outpatient registration done', 'புறநோயாளி பதிவு முடிந்தது')}
           </h1>
           <p className="text-xs sm:text-sm text-teal-100 mt-1">{record.clinicName}</p>
         </div>
@@ -61,7 +59,7 @@ export function SuccessModal({ record, isConsultation, onRegisterAnother, onGoHo
               <Home className="h-4 w-4" />{t('Home', 'முகப்பு')}
             </button>
             <button type="button" onClick={onRegisterAnother} className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-semibold shadow-md shadow-blue-600/20 cursor-pointer">
-              <UserPlus className="h-4 w-4" />{t('Register another', 'மற்றொரு பதிவு')}
+              <UserPlus className="h-4 w-4" />{t('New Registration', 'புதிய பதிவு')}
             </button>
           </div>
         </div>
