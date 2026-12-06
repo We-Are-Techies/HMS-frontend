@@ -141,8 +141,7 @@ export const WelcomeScreen = ({
                 </p>
 
                 <p className="mt-2.5 sm:mt-3 text-xs sm:text-sm text-slate-500 max-w-xl mx-auto leading-relaxed">
-                  Please initiate new patient clinical registration. Complete patient identity,
-                  demographics, and vital signs including blood pressure, height, and weight for OPD consultation.
+                  Please initiate patient registration for OP Consultation by filling the patient demographics and vital signs
                 </p>
 
                 {/* Two Registration Options: New Patient & Existing Patient */}

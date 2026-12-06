@@ -24,12 +24,9 @@ export const Header = ({ clinicName = 'Varma Nursing Home', onGoHome, onGoToAdmi
                 <h1 className="text-sm sm:text-lg md:text-xl font-bold tracking-tight text-slate-900 group-hover:text-blue-700 transition-colors leading-snug break-words">
                   {clinicName.toUpperCase()}
                 </h1>
-                <span className="hidden sm:inline-flex shrink-0 items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-sky-50 text-sky-700 border border-sky-200">
-                  Clinic Care
-                </span>
               </div>
               <p className="text-[11px] sm:text-xs text-slate-500 font-medium leading-snug">
-                Patient Registration & Clinical Intake System
+                Outpatient Registration System
               </p>
             </div>
           </div>

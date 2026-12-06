@@ -575,7 +575,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <UserCheck className="h-6 w-6" />
               </div>
               <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-slate-500">Today's Intake</p>
+                <p className="text-xs font-bold uppercase tracking-wider text-slate-500">New Registration</p>
                 <div className="text-2xl font-black text-slate-900 font-mono mt-0.5">
                   {statsLoading ? '...' : (stats?.todayRegistrations ?? 0)}
                 </div>
@@ -740,6 +740,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         </p>
                         <p className="text-[11px] font-mono font-bold text-blue-700 mt-0.5 break-all">
                           {p.patientId ?? p._id.slice(-8)}
+                          {p.patientIdentity?.phone ? ` · ${p.patientIdentity.phone}` : ''}
                         </p>
                       </div>
                       <span
@@ -808,6 +809,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <thead>
                 <tr className="bg-slate-50/75 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
                   <th className="py-3.5 px-4 whitespace-nowrap">Registration ID</th>
+                  <th className="py-3.5 px-4 whitespace-nowrap">Telephone Number</th>
                   <th className="py-3.5 px-4">Patient Name</th>
                   <th className="py-3.5 px-3 whitespace-nowrap">Age</th>
                   <th className="py-3.5 px-3 whitespace-nowrap">Gender</th>
@@ -824,6 +826,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   Array.from({ length: 5 }).map((_, i) => (
                     <tr key={`skeleton-${i}`} className="animate-pulse">
                       <td className="py-4 px-4"><div className="h-4 bg-slate-200 rounded-md w-24" /></td>
+                      <td className="py-4 px-4"><div className="h-4 bg-slate-200 rounded-md w-28" /></td>
                       <td className="py-4 px-4"><div className="h-4 bg-slate-200 rounded-md w-36" /></td>
                       <td className="py-4 px-3"><div className="h-4 bg-slate-200 rounded-md w-8" /></td>
                       <td className="py-4 px-3"><div className="h-4 bg-slate-200 rounded-md w-14" /></td>
@@ -836,7 +839,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   ))
                 ) : tableError ? (
                   <tr>
-                    <td colSpan={9} className="py-12 text-center text-rose-600">
+                    <td colSpan={10} className="py-12 text-center text-rose-600">
                       <AlertTriangle className="h-8 w-8 mx-auto mb-2 text-rose-500" />
                       <p className="font-bold">{tableError}</p>
                       <button
@@ -850,7 +853,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </tr>
                 ) : patients.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="py-16 text-center text-slate-500">
+                    <td colSpan={10} className="py-16 text-center text-slate-500">
                       <Users className="h-10 w-10 mx-auto mb-3 text-slate-300" />
                       <p className="font-bold text-slate-800 text-sm">No Patient Registrations Found</p>
                       <p className="text-xs text-slate-400 mt-1">
@@ -888,7 +891,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           </span>
                         </td>
 
-                        {/* 2. Patient Name */}
+                        {/* 2. Telephone Number */}
+                        <td className="py-3.5 px-4 font-mono text-slate-700 whitespace-nowrap">
+                          {p.patientIdentity?.phone ?? '—'}
+                        </td>
+
+                        {/* 3. Patient Name */}
                         <td className="py-3.5 px-4 font-bold text-slate-900 group-hover:text-blue-700 transition-colors">
                           {formatPatientName(p.patientIdentity)}
                         </td>
