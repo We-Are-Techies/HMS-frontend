@@ -22,12 +22,12 @@ export interface UserSummary {
   name: string;
   age: number;
   phone: string;
-  patientId: number | string;
+  patientId: string;
 }
 
 export interface PatientMatch {
   userId?: string;
-  patientId: number | string;
+  patientId: string;
   patientIdentity: Omit<PatientIdentity, 'gender'> & { gender?: Gender };
   bodyMeasurements?: { height?: number; weight?: number };
   bloodPressureVitals?: { systolic?: number; diastolic?: number };
@@ -39,6 +39,7 @@ export interface CreatePatientRegistrationPayload {
   language: Language;
   userId?: string;
   useExistingUser?: boolean;
+  allowDuplicatePhone?: boolean;
   patientIdentity: PatientIdentity;
   bodyMeasurements: { height?: number; weight?: number };
   bloodPressureVitals: { systolic?: number; diastolic?: number };
@@ -47,7 +48,7 @@ export interface CreatePatientRegistrationPayload {
 export interface BackendPatientRegistrationResponse extends Omit<CreatePatientRegistrationPayload, 'clinicName' | 'language'> {
   _id: string;
   userId?: string;
-  patientId?: number | string;
+  patientId?: string;
   clinicName?: string;
   language?: Language;
   registrationTimestamp: { date: string; time: string };
@@ -55,8 +56,14 @@ export interface BackendPatientRegistrationResponse extends Omit<CreatePatientRe
   updatedAt: string;
 }
 
+export interface ExistingPhoneMatchItem {
+  user: UserSummary;
+  latestRegistration?: BackendPatientRegistrationResponse | null;
+}
+
 export interface CheckPhoneResponse {
   exists: boolean;
   user?: UserSummary;
   latestRegistration?: BackendPatientRegistrationResponse | null;
+  matches?: ExistingPhoneMatchItem[];
 }
