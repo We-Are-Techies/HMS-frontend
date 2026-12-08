@@ -12,7 +12,7 @@ import {
   Check
 } from 'lucide-react';
 import type { BackendPatientRegistrationResponse } from '../../types/registration';
-import { formatPatientName } from '../../types/registration';
+import { formatPatientName, formatRegistrationDateTime } from '../../types/registration';
 
 interface PatientDetailModalProps {
   patient: BackendPatientRegistrationResponse | null;
@@ -35,28 +35,12 @@ export const PatientDetailModal: React.FC<PatientDetailModalProps> = ({
     setTimeout(() => setCopied(false), 2000);
   };
 
-  // Calculate BMI
-  const heightInMeters = (patient.bodyMeasurements?.height ?? 0) / 100;
-  const bmi = heightInMeters > 0 && patient.bodyMeasurements?.weight != null
-    ? (patient.bodyMeasurements.weight / (heightInMeters * heightInMeters)).toFixed(1)
-    : '';
-  const bmiNum = parseFloat(bmi);
-  let bmiCategory = 'Normal weight';
-  let bmiBadgeClass = 'bg-emerald-50 text-emerald-700 border-emerald-200';
-
-  if (bmiNum < 18.5) {
-    bmiCategory = 'Underweight';
-    bmiBadgeClass = 'bg-amber-50 text-amber-700 border-amber-200';
-  } else if (bmiNum >= 25 && bmiNum < 30) {
-    bmiCategory = 'Overweight';
-    bmiBadgeClass = 'bg-amber-50 text-amber-700 border-amber-200';
-  } else if (bmiNum >= 30) {
-    bmiCategory = 'Obese';
-    bmiBadgeClass = 'bg-rose-50 text-rose-700 border-rose-200';
-  }
-
   const sys = patient.bloodPressureVitals?.systolic;
   const dia = patient.bloodPressureVitals?.diastolic;
+  const { date: registrationDate, time: registrationTime } = formatRegistrationDateTime(
+    patient.createdAt,
+    patient.registrationTimestamp,
+  );
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200">
@@ -69,7 +53,7 @@ export const PatientDetailModal: React.FC<PatientDetailModalProps> = ({
               <FileText className="h-5 w-5" />
             </div>
             <div className="min-w-0">
-              <h3 className="font-bold text-base sm:text-lg text-white leading-snug">Patient Clinical Intake Record</h3>
+              <h3 className="font-bold text-base sm:text-lg text-white leading-snug">Patient Registration Record</h3>
               <p className="text-[11px] sm:text-xs text-sky-200 font-mono truncate">{patient.clinicName ?? clinicName} • Registration Summary</p>
             </div>
           </div>
@@ -144,16 +128,11 @@ export const PatientDetailModal: React.FC<PatientDetailModalProps> = ({
               </p>
             </div>
 
-            {/* Body Measurements & BMI Card */}
+            {/* Body Measurements Card */}
             <div className="rounded-2xl border border-slate-200 p-4 bg-white shadow-xs">
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                <div className="flex items-center gap-2 text-blue-600">
-                  <Activity className="h-4 w-4 shrink-0" />
-                  <span className="text-xs font-bold uppercase tracking-wider text-slate-700">Body Measurements</span>
-                </div>
-                {bmi && <span className={`text-[11px] px-2 py-0.5 rounded-full font-semibold border ${bmiBadgeClass}`}>
-                  BMI: {bmi} ({bmiCategory})
-                </span>}
+              <div className="flex items-center gap-2 text-blue-600 mb-3">
+                <Activity className="h-4 w-4 shrink-0" />
+                <span className="text-xs font-bold uppercase tracking-wider text-slate-700">Body Measurements</span>
               </div>
               <div className="grid grid-cols-2 gap-2 text-slate-800">
                 <div>
@@ -174,11 +153,11 @@ export const PatientDetailModal: React.FC<PatientDetailModalProps> = ({
           <div className="rounded-2xl bg-sky-50/50 border border-sky-100 p-4 text-xs text-slate-600 grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="flex items-center gap-2">
               <Calendar className="h-4 w-4 text-blue-600" />
-              <span>Registration Date: <strong className="text-slate-800">{patient.registrationTimestamp?.date}</strong></span>
+              <span>Registration Date: <strong className="text-slate-800">{registrationDate}</strong></span>
             </div>
             <div className="flex items-center gap-2">
               <Clock className="h-4 w-4 text-blue-600" />
-              <span>Registration Time: <strong className="text-slate-800">{patient.registrationTimestamp?.time}</strong></span>
+              <span>Registration Time: <strong className="text-slate-800">{registrationTime}</strong></span>
             </div>
             <div className="flex items-center gap-2 sm:col-span-2 text-[11px] text-slate-400 pt-2 border-t border-sky-100">
               <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />

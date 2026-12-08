@@ -1,5 +1,5 @@
 import { CheckCircle2, Home, UserPlus } from 'lucide-react';
-import { formatPatientName, genders } from '../types/registration';
+import { formatPatientName, formatRegistrationDateTime, genders } from '../types/registration';
 import type { BackendPatientRegistrationResponse } from '../types/registration';
 
 interface SuccessModalProps {
@@ -12,6 +12,10 @@ interface SuccessModalProps {
 export function SuccessModal({ record, isConsultation: _isConsultation, onRegisterAnother, onGoHome }: SuccessModalProps) {
   const t = (english: string, tamil: string) => record.language === 'ta' ? tamil : english;
   const { patientIdentity, registrationTimestamp, bodyMeasurements, bloodPressureVitals } = record;
+  const { date: regDate, time: regTime } = formatRegistrationDateTime(
+    record.createdAt,
+    registrationTimestamp,
+  );
   const detailItems = [
     [t('Patient name', 'நோயாளியின் பெயர்'), formatPatientName(patientIdentity)],
     [t('Telephone number', 'தொலைபேசி எண்'), patientIdentity.phone],
@@ -44,7 +48,7 @@ export function SuccessModal({ record, isConsultation: _isConsultation, onRegist
               <p className="text-xs uppercase font-semibold tracking-wider text-slate-500">{t('Patient ID', 'நோயாளி ஐடி')}</p>
               <p className="break-all text-xl sm:text-2xl font-mono font-bold text-blue-900 mt-0.5">{record.patientId ?? record._id}</p>
             </div>
-            <p className="text-xs text-slate-500 font-mono">{registrationTimestamp.date} · {registrationTimestamp.time}</p>
+            <p className="text-xs text-slate-500 font-mono">{regDate} · {regTime}</p>
           </div>
           <dl className="grid gap-3 sm:gap-4 sm:grid-cols-2">
             {detailItems.filter(([, value]) => value != null).map(([label, value]) => (

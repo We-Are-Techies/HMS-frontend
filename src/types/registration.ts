@@ -17,6 +17,29 @@ export function formatPatientName({ title, name }: Pick<PatientIdentity, 'title'
   return title ? `${title} ${name}` : name;
 }
 
+export function formatRegistrationDateTime(
+  createdAt?: string,
+  fallback?: { date?: string; time?: string },
+): { date: string; time: string } {
+  if (createdAt) {
+    const parsed = new Date(createdAt);
+    if (!Number.isNaN(parsed.getTime())) {
+      return {
+        date: parsed.toLocaleDateString('en-CA'),
+        time: parsed.toLocaleTimeString([], {
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+        }),
+      };
+    }
+  }
+  return {
+    date: fallback?.date ?? '—',
+    time: fallback?.time ?? '—',
+  };
+}
+
 export interface UserSummary {
   _id: string;
   name: string;
