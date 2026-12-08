@@ -24,7 +24,7 @@ import type { ToastNotification } from '../ToastContainer';
 import { playNotificationSound, unlockNotificationAudio } from '../../utils/notificationSound';
 import type { AdminUser, DashboardStats } from '../../types/admin';
 import type { BackendPatientRegistrationResponse } from '../../types/registration';
-import { formatPatientName } from '../../types/registration';
+import { formatPatientName, formatRegistrationDateTime } from '../../types/registration';
 
 interface LiveRegistrationEvent {
   id: string;
@@ -342,8 +342,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           const ageYears = p.patientIdentity?.age ?? 0;
           const ageMonths = p.patientIdentity?.ageMonths != null ? p.patientIdentity.ageMonths : '—';
           const gender = p.patientIdentity?.gender ?? '—';
-          const regDate = p.registrationTimestamp?.date ?? '—';
-          const regTime = p.registrationTimestamp?.time ?? '—';
+          const { date: regDate, time: regTime } = formatRegistrationDateTime(
+            p.createdAt,
+            p.registrationTimestamp,
+          );
           const clinic = p.clinicName ?? clinicName;
           const patId = p.patientId ?? p._id;
 
@@ -477,7 +479,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                   <h1 className="text-sm sm:text-lg font-bold tracking-tight text-slate-900 leading-snug break-words">
-                    {clinicName.toUpperCase()}
+                    Patient Registration Dashboard
                   </h1>
                   <span className="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-blue-100 text-blue-800 border border-blue-200 whitespace-nowrap">
                     Admin Portal
@@ -726,6 +728,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               patients.map((p) => {
                 const sys = p.bloodPressureVitals?.systolic;
                 const dia = p.bloodPressureVitals?.diastolic;
+                const { date: regDate, time: regTime } = formatRegistrationDateTime(
+                  p.createdAt,
+                  p.registrationTimestamp,
+                );
 
                 return (
                   <div
@@ -782,8 +788,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                     <div className="flex items-center justify-between gap-2 pt-0.5">
                       <div className="text-[11px] text-slate-500 font-mono">
-                        <span className="font-sans font-medium text-slate-700">{p.registrationTimestamp.date}</span> ·{' '}
-                        {p.registrationTimestamp.time}
+                        <span className="font-sans font-medium text-slate-700">{regDate}</span> ·{' '}
+                        {regTime}
                       </div>
                       <button
                         type="button"
@@ -876,6 +882,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   patients.map((p) => {
                     const sys = p.bloodPressureVitals?.systolic;
                     const dia = p.bloodPressureVitals?.diastolic;
+                    const { date: regDate, time: regTime } = formatRegistrationDateTime(
+                      p.createdAt,
+                      p.registrationTimestamp,
+                    );
 
                     return (
                       <tr 
@@ -939,8 +949,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                         {/* 9. Registration Date & Time */}
                         <td className="py-3.5 px-4 text-slate-600 whitespace-nowrap">
-                          <div className="font-medium text-slate-800">{p.registrationTimestamp.date}</div>
-                          <div className="text-[11px] text-slate-400 font-mono">{p.registrationTimestamp.time}</div>
+                          <div className="font-medium text-slate-800">{regDate}</div>
+                          <div className="text-[11px] text-slate-400 font-mono">{regTime}</div>
                         </td>
 
                         {/* Action: View Details */}
